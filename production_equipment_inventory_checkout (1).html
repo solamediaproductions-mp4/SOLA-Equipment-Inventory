@@ -1,0 +1,2645 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SOLA Media Productions EQUIPMENT CHECKOUT</title>
+
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            brand: {
+              DEFAULT: '#FF6B00',
+              hover: '#FF8533',
+              active: '#D95B00',
+              muted: 'rgba(255, 107, 0, 0.14)',
+            },
+            void: '#0A0A0A',
+            surface: '#141414',
+            elevated: '#1E1E1E',
+            line: '#2A2A2A',
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- Official EmailJS v4 Browser SDK -->
+  <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+
+    body {
+      background-color: #0A0A0A;
+      color: #F5F5F5;
+      font-family: 'Inter', system-ui, sans-serif;
+      overflow-x: hidden;
+    }
+
+    input[type="datetime-local"] {
+      color-scheme: dark;
+    }
+
+    /* Custom Scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0A0A0A;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #2E2E2E;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #FF6B00;
+    }
+
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    .orange-glow {
+      box-shadow: 0 0 24px rgba(255, 107, 0, 0.16);
+    }
+
+    /* Print Styles for Clean Physical / PDF Receipt Export */
+    @media print {
+      body * {
+        visibility: hidden !important;
+      }
+      #printableReceiptArea,
+      #printableReceiptArea * {
+        visibility: visible !important;
+      }
+      #printableReceiptArea {
+        position: fixed !important;
+        left: 0 !important;
+        top: 0 !important;
+        width: 100% !important;
+        background: #FFFFFF !important;
+        color: #111111 !important;
+        padding: 20px !important;
+        box-shadow: none !important;
+        border: none !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-brand selection:text-black">
+
+  <!-- ==================== STICKY HEADER ==================== -->
+  <header class="sticky top-0 z-40 bg-void/95 backdrop-blur-md border-b border-line">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex items-center justify-between h-16 gap-2">
+        <!-- Brand Identity + Live DB Sync Badge -->
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-10 h-10 rounded-xl bg-brand flex items-center justify-center text-black font-extrabold shadow-lg shrink-0">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+              <circle cx="12" cy="13" r="3.2" />
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white">
+                SOLA<span class="text-brand"> Media Productions</span>
+              </h1>
+              <!-- Subtle Live Database Status Pill -->
+              <span id="dbStatusBadge" title="Persistent Database Status" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-elevated border border-line text-[10px] font-mono font-bold text-emerald-400">
+                <span id="dbStatusDot" class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                <span id="dbStatusText">DB: SAVED &amp; SYNCED</span>
+              </span>
+            </div>
+            <p class="text-xs text-neutral-400 truncate hidden sm:block">Production Equipment Inventory &amp; Borrower Checkout</p>
+          </div>
+        </div>
+
+        <!-- Center Navigation Tabs (Desktop & Tablet) -->
+        <nav class="hidden md:flex items-center bg-surface p-1 rounded-xl border border-line">
+          <button id="navMasterlistDesktop" onclick="switchMainTab('masterlist')" class="px-4 py-1.5 rounded-lg text-sm font-bold transition-all bg-brand text-black">
+            Inventory Masterlist
+          </button>
+          <button id="navTransactionsDesktop" onclick="switchMainTab('transactions')" class="px-4 py-1.5 rounded-lg text-sm font-bold transition-all text-neutral-300 hover:text-white flex items-center gap-2">
+            <span>Transactions DB</span>
+            <span id="activeCheckoutsBadgeDesktop" class="hidden px-1.5 py-0.2 text-xs font-mono font-bold rounded-full bg-brand/20 text-brand border border-brand/40">0</span>
+          </button>
+        </nav>
+
+        <!-- Right Controls: Export JSON Backup & Borrow Cart -->
+        <div class="flex items-center gap-2">
+          <button
+            type="button"
+            onclick="exportDatabaseJson()"
+            title="Export Full Database Backup (JSON)"
+            class="p-2.5 sm:px-3 sm:py-2 rounded-xl bg-surface hover:bg-elevated border border-line text-neutral-200 text-xs font-semibold flex items-center gap-1.5 transition-colors"
+          >
+            <svg class="w-4 h-4 text-brand shrink-0" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            <span class="hidden lg:inline">Export DB</span>
+          </button>
+
+          <button
+            type="button"
+            onclick="toggleCartDrawer(true)"
+            class="px-3.5 py-2 rounded-xl bg-brand hover:bg-brand-hover active:bg-brand-active text-black font-extrabold text-sm flex items-center gap-2 transition-all shadow-md"
+          >
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" />
+            </svg>
+            <span class="hidden sm:inline">Borrow Cart</span>
+            <span id="headerCartCount" class="px-2 py-0.5 text-xs font-mono font-extrabold rounded-full bg-black text-brand">0</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Mobile Sub-Navigation Tabs -->
+      <div class="flex md:hidden items-center gap-2 pb-3">
+        <button id="navMasterlistMobile" onclick="switchMainTab('masterlist')" class="flex-1 py-2 rounded-xl text-xs font-extrabold transition-all bg-brand text-black">
+          Inventory Masterlist
+        </button>
+        <button id="navTransactionsMobile" onclick="switchMainTab('transactions')" class="flex-1 py-2 rounded-xl text-xs font-extrabold transition-all bg-surface text-neutral-300 border border-line flex items-center justify-center gap-1.5">
+          <span>Transactions DB</span>
+          <span id="activeCheckoutsBadgeMobile" class="hidden px-1.5 py-0.2 text-[11px] font-mono font-bold rounded-full bg-brand text-black">0</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN CONTENT AREA ==================== -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-28 sm:pb-12">
+
+    <!-- Top Quick Stats Strip -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
+      <div class="bg-surface border border-line rounded-2xl p-4">
+        <p class="text-xs font-semibold text-neutral-400 uppercase tracking-wider">Total Gear Units</p>
+        <div class="flex items-baseline justify-between mt-1">
+          <span id="statTotalUnits" class="text-2xl sm:text-3xl font-extrabold text-white font-mono">0</span>
+          <span id="statTotalTypes" class="text-xs text-neutral-400">0 items</span>
+        </div>
+      </div>
+
+      <div class="bg-surface border border-line rounded-2xl p-4">
+        <p class="text-xs font-semibold text-neutral-400 uppercase tracking-wider">Available Now</p>
+        <div class="flex items-baseline justify-between mt-1">
+          <span id="statAvailableUnits" class="text-2xl sm:text-3xl font-extrabold text-emerald-400 font-mono">0</span>
+          <span class="text-xs text-emerald-400/80">Ready for shoot</span>
+        </div>
+      </div>
+
+      <div class="bg-surface border border-line rounded-2xl p-4">
+        <p class="text-xs font-semibold text-neutral-400 uppercase tracking-wider">Borrowed Out</p>
+        <div class="flex items-baseline justify-between mt-1">
+          <span id="statBorrowedUnits" class="text-2xl sm:text-3xl font-extrabold text-brand font-mono">0</span>
+          <span class="text-xs text-neutral-400">On event</span>
+        </div>
+      </div>
+
+      <div class="bg-surface border border-line rounded-2xl p-4">
+        <p class="text-xs font-semibold text-neutral-400 uppercase tracking-wider">Active Checkouts</p>
+        <div class="flex items-baseline justify-between mt-1">
+          <span id="statActiveEvents" class="text-2xl sm:text-3xl font-extrabold text-white font-mono">0</span>
+          <button onclick="switchMainTab('transactions')" class="text-xs text-brand hover:underline font-bold">Open DB →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 1: INVENTORY MASTERLIST ==================== -->
+    <section id="masterlistSection" class="space-y-5">
+      <!-- Search, Filter & Add Equipment Toolbar -->
+      <div class="bg-surface border border-line rounded-2xl p-4 space-y-4">
+        <div class="flex flex-col sm:flex-row gap-3">
+          <!-- Real-Time Search Input -->
+          <div class="relative flex-1">
+            <svg class="w-5 h-5 text-neutral-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z" />
+            </svg>
+            <input
+              id="searchInput"
+              type="text"
+              placeholder="Search brand, model, or equipment category (e.g. Canon, HDMI, DJI)..."
+              oninput="renderInventory()"
+              class="w-full pl-11 pr-10 py-3 rounded-xl bg-void border border-line focus:border-brand focus:outline-none text-sm text-white placeholder-neutral-500 transition-colors"
+            />
+            <button id="clearSearchBtn" onclick="clearSearch()" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-white p-1">
+              ✕
+            </button>
+          </div>
+
+          <!-- Available Only Toggle & Add Equipment Button -->
+          <div class="flex items-center gap-2.5">
+            <label class="flex items-center gap-2 px-3.5 py-3 rounded-xl bg-void border border-line cursor-pointer select-none text-xs sm:text-sm font-semibold text-neutral-300 hover:border-neutral-600 transition-colors">
+              <input id="availableOnlyCheckbox" type="checkbox" onchange="renderInventory()" class="w-4 h-4 accent-[#FF6B00] rounded" />
+              <span>Available Only</span>
+            </label>
+
+            <button
+              type="button"
+              onclick="openAddEquipmentModal()"
+              class="flex-1 sm:flex-initial px-4 py-3 rounded-xl bg-brand hover:bg-brand-hover active:bg-brand-active text-black font-extrabold text-sm flex items-center justify-center gap-2 transition-all shadow-md whitespace-nowrap"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+              </svg>
+              <span>Add Equipment</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Category Filter Chips -->
+        <div id="categoryPillsContainer" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+          <!-- Dynamically rendered category pills -->
+        </div>
+      </div>
+
+      <!-- Inventory Results Bar -->
+      <div class="flex items-center justify-between text-xs text-neutral-400 px-1">
+        <span id="inventoryResultLabel">Showing 0 equipment items</span>
+        <span class="hidden sm:inline">Use <strong class="text-white">- / +</strong> to adjust owned stock or <strong class="text-brand">+ Borrow</strong> to add to cart</span>
+      </div>
+
+      <!-- Responsive 1-to-3 Column Equipment Grid -->
+      <div id="inventoryGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <!-- Equipment cards rendered dynamically -->
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 2: TRANSACTIONS DATABASE ==================== -->
+    <section id="transactionsSection" class="hidden space-y-5">
+      <div class="bg-surface border border-line rounded-2xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <!-- Filter Tabs: All, Out / Active, Returned -->
+        <div class="flex items-center gap-2 overflow-x-auto no-scrollbar">
+          <button id="txFilterAll" onclick="setTransactionFilter('all')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-brand text-black transition-all whitespace-nowrap">
+            All
+          </button>
+          <button id="txFilterActive" onclick="setTransactionFilter('active')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-void text-neutral-300 border border-line hover:text-white transition-all whitespace-nowrap">
+            Out / Active
+          </button>
+          <button id="txFilterReturned" onclick="setTransactionFilter('returned')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-void text-neutral-300 border border-line hover:text-white transition-all whitespace-nowrap">
+            Returned
+          </button>
+        </div>
+
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+          <input
+            id="txSearchInput"
+            type="text"
+            placeholder="Search Receipt ID, Borrower, Crew, or Gear..."
+            oninput="renderTransactions()"
+            class="w-full sm:w-72 px-3.5 py-2.5 rounded-xl bg-void border border-line focus:border-brand focus:outline-none text-sm text-white placeholder-neutral-500"
+          />
+          <button
+            type="button"
+            onclick="exportDatabaseJson()"
+            class="px-3.5 py-2.5 rounded-xl bg-elevated hover:bg-neutral-800 border border-line text-xs font-bold text-brand flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            <span>JSON Backup</span>
+          </button>
+        </div>
+      </div>
+
+      <div id="transactionsListContainer" class="space-y-4">
+        <!-- Transaction cards rendered dynamically -->
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== STICKY MOBILE BOTTOM CHECKOUT BAR ==================== -->
+  <div id="mobileFloatingCartBar" class="sm:hidden fixed bottom-0 inset-x-0 z-30 p-3 bg-void/95 backdrop-blur-md border-t border-line">
+    <button
+      type="button"
+      onclick="toggleCartDrawer(true)"
+      class="w-full py-3.5 px-4 rounded-xl bg-brand active:bg-brand-active text-black font-extrabold text-sm flex items-center justify-between shadow-lg"
+    >
+      <div class="flex items-center gap-2.5">
+        <span id="mobileBarCount" class="px-2.5 py-0.5 rounded-lg bg-black text-brand font-mono text-xs font-extrabold">0</span>
+        <span>Units in Borrow Cart</span>
+      </div>
+      <span class="flex items-center gap-1">
+        Checkout
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+        </svg>
+      </span>
+    </button>
+  </div>
+
+  <!-- ==================== SLIDE-OVER BORROW CART & CHECKOUT DRAWER ==================== -->
+  <div id="cartDrawerBackdrop" onclick="toggleCartDrawer(false)" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs hidden transition-opacity"></div>
+
+  <aside id="cartDrawer" class="fixed top-0 right-0 bottom-0 z-50 w-full sm:max-w-xl bg-surface border-l border-line shadow-2xl transform translate-x-full transition-transform duration-300 flex flex-col">
+    <!-- Drawer Header -->
+    <div class="px-5 py-4 bg-void border-b border-line flex items-center justify-between shrink-0">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-lg bg-brand/15 border border-brand/30 flex items-center justify-center text-brand">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+          </svg>
+        </div>
+        <div>
+          <h2 class="text-base font-extrabold text-white">Equipment Borrow Checkout</h2>
+          <p id="drawerCartSubtitle" class="text-xs text-neutral-400">0 units selected</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="clearCartBtn" type="button" onclick="clearCart()" class="hidden text-xs font-semibold text-neutral-400 hover:text-red-400 px-2.5 py-1.5 rounded-lg hover:bg-elevated transition-colors">
+          Clear Cart
+        </button>
+        <button type="button" onclick="toggleCartDrawer(false)" class="p-2 rounded-xl bg-elevated hover:bg-neutral-700 text-neutral-200 transition-colors" aria-label="Close drawer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Drawer Scrollable Body -->
+    <div class="flex-1 overflow-y-auto p-5 space-y-6">
+
+      <!-- SECTION 1: BORROWED EQUIPMENT LIST -->
+      <div>
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-xs font-extrabold uppercase tracking-wider text-brand">1. Selected Equipment</h3>
+          <span id="cartItemBadge" class="text-xs font-mono text-neutral-400">0 units</span>
+        </div>
+
+        <div id="cartItemsList" class="space-y-2.5">
+          <!-- Cart items rendered dynamically -->
+        </div>
+      </div>
+
+      <!-- SECTION 2: BORROWER DETAILS & EVENT SCHEDULE -->
+      <div class="border-t border-line pt-5 space-y-4">
+        <h3 class="text-xs font-extrabold uppercase tracking-wider text-brand">2. Borrower &amp; Event Schedule</h3>
+
+        <!-- Borrower Full Name & Email Address -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="borrowerNameInput" class="block text-xs font-semibold text-neutral-300 mb-1.5">
+              Borrower Full Name <span class="text-brand">*</span>
+            </label>
+            <input
+              id="borrowerNameInput"
+              type="text"
+              required
+              placeholder="e.g., Juan Dela Cruz"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-void border border-line focus:border-brand focus:outline-none text-sm text-white placeholder-neutral-500"
+            />
+          </div>
+
+          <div>
+            <label for="borrowerEmailInput" class="block text-xs font-semibold text-neutral-300 mb-1.5">
+              Borrower Email Address <span class="text-brand">*</span>
+            </label>
+            <input
+              id="borrowerEmailInput"
+              type="email"
+              required
+              placeholder="borrower@email.com"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-void border border-line focus:border-brand focus:outline-none text-sm text-white placeholder-neutral-500"
+            />
+          </div>
+        </div>
+
+        <!-- Event Start Date & Time + End Date & Time -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <label for="eventStartInput" class="text-xs font-semibold text-neutral-300">
+                Event Start Date &amp; Time <span class="text-brand">*</span>
+              </label>
+              <button type="button" onclick="setQuickNowStart()" class="text-[11px] font-bold text-brand hover:underline">
+                Now
+              </button>
+            </div>
+            <input
+              id="eventStartInput"
+              type="datetime-local"
+              required
+              class="w-full px-3 py-2.5 rounded-xl bg-void border border-line focus:border-brand focus:outline-none text-sm text-white"
+            />
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <label for="eventEndInput" class="text-xs font-semibold text-neutral-300">
+                Event End Date &amp; Time <span class="text-brand">*</span>
+              </label>
+              <button type="button" onclick="setQuickPlusHours(4)" class="text-[11px] font-bold text-brand hover:underline">
+                +4 hrs
+              </button>
+            </div>
+            <input
+              id="eventEndInput"
+              type="datetime-local"
+              required
+              class="w-full px-3 py-2.5 rounded-xl bg-void border border-line focus:border-brand focus:outline-none text-sm text-white"
+            />
+          </div>
+        </div>
+      </div>
+
+      <!-- SECTION 3: CREW / MEMBERS WITH EQUIPMENT -->
+      <div class="border-t border-line pt-5 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 class="text-xs font-extrabold uppercase tracking-wider text-brand">3. Crew / Members with Equipment</h3>
+            <p class="text-[11px] text-neutral-400 mt-0.5">List team members handling the borrowed gear.</p>
+          </div>
+          <button
+            type="button"
+            onclick="addCrewRow()"
+            class="px-3 py-1.5 rounded-lg bg-brand/15 hover:bg-brand/25 border border-brand/40 text-brand text-xs font-bold flex items-center gap-1 transition-colors shrink-0"
+          >
+            <span>+ Add Member</span>
+          </button>
+        </div>
+
+        <div id="crewListContainer" class="space-y-2">
+          <!-- Dynamic crew rows rendered here -->
+        </div>
+      </div>
+
+      <!-- SECTION 4: PHOTO EVIDENCE ATTACHMENT (1–5 PHOTOS) -->
+      <div class="border-t border-line pt-5 space-y-3">
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 class="text-xs font-extrabold uppercase tracking-wider text-brand">4. Photo Evidence <span class="text-white">(1–5 Photos) *</span></h3>
+            <p class="text-[11px] text-neutral-400 mt-0.5">Required proof of packed/borrowed items (auto-compressed).</p>
+          </div>
+          <span id="photoCounterBadge" class="px-2.5 py-1 rounded-lg bg-void border border-line text-xs font-mono font-bold text-neutral-300">
+            0 / 5
+          </span>
+        </div>
+
+        <!-- Upload Dropzone / Tap Input -->
+        <label id="photoUploadLabel" class="flex flex-col items-center justify-center gap-2 p-4 rounded-2xl border-2 border-dashed border-line hover:border-brand bg-void/70 hover:bg-void cursor-pointer transition-all text-center">
+          <div class="w-10 h-10 rounded-full bg-brand/15 text-brand flex items-center justify-center">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+            </svg>
+          </div>
+          <div>
+            <p class="text-xs sm:text-sm font-bold text-white">Tap to capture or upload 1–5 gear photos</p>
+            <p class="text-[11px] text-neutral-400">JPG, PNG, WEBP • Compressed automatically for receipt &amp; database</p>
+          </div>
+          <input
+            id="photoEvidenceInput"
+            type="file"
+            accept="image/*"
+            multiple
+            onchange="handlePhotoUpload(event)"
+            class="hidden"
+          />
+        </label>
+
+        <div id="photoProcessingNotice" class="hidden text-xs text-brand font-semibold flex items-center gap-2">
+          <span class="w-3.5 h-3.5 border-2 border-brand border-t-transparent rounded-full animate-spin"></span>
+          <span>Compressing photo evidence...</span>
+        </div>
+
+        <!-- Thumbnail Previews Grid -->
+        <div id="photoPreviewGrid" class="grid grid-cols-3 sm:grid-cols-5 gap-2.5">
+          <!-- Photo thumbnails rendered here -->
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Sticky Drawer Footer -->
+    <div class="p-4 sm:p-5 bg-void border-t border-line shrink-0">
+      <button
+        id="confirmCheckoutBtn"
+        type="button"
+        onclick="submitCheckout()"
+        class="w-full py-3.5 px-5 rounded-xl bg-brand hover:bg-brand-hover active:bg-brand-active text-black font-extrabold text-sm sm:text-base flex items-center justify-center gap-2.5 transition-all shadow-lg orange-glow"
+      >
+        <svg id="checkoutBtnIcon" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+        </svg>
+        <span id="checkoutBtnSpinner" class="hidden w-5 h-5 border-2 border-black border-t-transparent rounded-full animate-spin"></span>
+        <span id="checkoutBtnText">Confirm Borrow &amp; Email Borrower</span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- ==================== MODAL 1: ADD EQUIPMENT ==================== -->
+  <div id="addEquipmentModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/85 backdrop-blur-xs">
+    <div class="w-full max-w-md bg-surface border border-line rounded-2xl shadow-2xl overflow-hidden">
+      <div class="px-5 py-4 bg-void border-b border-line flex items-center justify-between">
+        <h3 class="text-base font-extrabold text-white">Add New Equipment</h3>
+        <button type="button" onclick="closeAddEquipmentModal()" class="p-1.5 rounded-lg text-neutral-400 hover:text-white hover:bg-elevated">✕</button>
+      </div>
+
+      <form id="addEquipmentForm" onsubmit="handleAddEquipmentSubmit(event)" class="p-5 space-y-4">
+        <div>
+          <label for="eqCategoryInput" class="block text-xs font-semibold text-neutral-300 mb-1.5">
+            Equipment Category <span class="text-brand">*</span>
+          </label>
+          <input
+            id="eqCategoryInput"
+            type="text"
+            list="categorySuggestions"
+            required
+            placeholder="e.g., Camera, Lens, Battery, Cable, Light..."
+            class="w-full px-3.5 py-2.5 rounded-xl bg-void border border-line focus:border-brand focus:outline-none text-sm text-white"
+          />
+          <datalist id="categorySuggestions"></datalist>
+        </div>
+
+        <div>
+          <label for="eqNameInput" class="block text-xs font-semibold text-neutral-300 mb-1.5">
+            Brand / Model <span class="text-brand">*</span>
+          </label>
+          <input
+            id="eqNameInput"
+            type="text"
+            required
+            placeholder="e.g., Sony FX30, Godox SL60W..."
+            class="w-full px-3.5 py-2.5 rounded-xl bg-void border border-line focus:border-brand focus:outline-none text-sm text-white"
+          />
+        </div>
+
+        <div>
+          <label for="eqQtyInput" class="block text-xs font-semibold text-neutral-300 mb-1.5">
+            Quantity <span class="text-brand">*</span>
+          </label>
+          <input
+            id="eqQtyInput"
+            type="number"
+            min="1"
+            max="999"
+            required
+            value="1"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-void border border-line focus:border-brand focus:outline-none text-sm text-white font-mono"
+          />
+        </div>
+
+        <div class="pt-2 flex items-center justify-end gap-2.5">
+          <button type="button" onclick="closeAddEquipmentModal()" class="px-4 py-2.5 rounded-xl bg-elevated hover:bg-neutral-700 text-neutral-200 text-sm font-semibold">
+            Cancel
+          </button>
+          <button type="submit" class="px-5 py-2.5 rounded-xl bg-brand hover:bg-brand-hover text-black text-sm font-extrabold">
+            Save to Database
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 2: DIGITAL RECEIPT ==================== -->
+  <div id="receiptModal" class="fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-5 bg-black/85 backdrop-blur-xs overflow-y-auto">
+    <div class="w-full max-w-2xl bg-surface border border-line rounded-2xl shadow-2xl overflow-hidden my-auto max-h-[92vh] flex flex-col">
+      <!-- Top Modal Controls (Hidden when printing) -->
+      <div class="no-print px-5 py-3.5 bg-void border-b border-line flex items-center justify-between gap-2 shrink-0">
+        <span class="text-xs font-extrabold uppercase tracking-wider text-brand">Transaction Receipt</span>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="copyReceiptSummary()" class="px-3 py-1.5 rounded-lg bg-elevated hover:bg-neutral-700 text-xs font-semibold text-white transition-colors">
+            Copy Text
+          </button>
+          <button type="button" onclick="window.print()" class="px-3 py-1.5 rounded-lg bg-brand hover:bg-brand-hover text-xs font-extrabold text-black transition-colors">
+            Print / PDF
+          </button>
+          <button type="button" onclick="closeReceiptModal()" class="p-1.5 rounded-lg text-neutral-400 hover:text-white hover:bg-elevated">✕</button>
+        </div>
+      </div>
+
+      <!-- Borrower Email Delivery Status Banner (Hidden when printing) -->
+      <div id="receiptEmailStatusBanner" class="no-print px-5 py-3 border-b border-line text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2 shrink-0">
+        <!-- Populated dynamically -->
+      </div>
+
+      <!-- Printable Receipt Content -->
+      <div id="printableReceiptArea" class="p-5 sm:p-7 overflow-y-auto space-y-6 bg-surface">
+        <!-- Populated dynamically -->
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 3: CUSTOM CONFIRMATION DIALOG ==================== -->
+  <div id="confirmDialogModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/85 backdrop-blur-xs">
+    <div class="w-full max-w-sm bg-surface border border-line rounded-2xl shadow-2xl p-5 space-y-4">
+      <div class="flex items-start gap-3">
+        <div class="w-10 h-10 rounded-xl bg-brand/15 text-brand flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
+          </svg>
+        </div>
+        <div>
+          <h3 id="confirmDialogTitle" class="text-base font-extrabold text-white">Confirm Action</h3>
+          <p id="confirmDialogMessage" class="text-xs text-neutral-300 mt-1 leading-relaxed">Are you sure?</p>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end gap-2 pt-2">
+        <button type="button" onclick="closeConfirmDialog()" class="px-4 py-2 rounded-xl bg-elevated hover:bg-neutral-700 text-xs sm:text-sm font-semibold text-neutral-200">
+          Cancel
+        </button>
+        <button id="confirmDialogProceedBtn" type="button" class="px-4 py-2 rounded-xl bg-brand hover:bg-brand-hover text-black text-xs sm:text-sm font-extrabold">
+          Confirm
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 4: PHOTO LIGHTBOX PREVIEW ==================== -->
+  <div id="lightboxModal" onclick="closeLightbox()" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/90 backdrop-blur-sm">
+    <div class="relative max-w-3xl w-full flex flex-col items-center" onclick="event.stopPropagation()">
+      <button type="button" onclick="closeLightbox()" class="self-end mb-2 px-3 py-1.5 rounded-xl bg-elevated text-white text-xs font-bold hover:bg-brand hover:text-black">
+        Close ✕
+      </button>
+      <img id="lightboxImg" src="" alt="Evidence preview" class="max-h-[80vh] w-auto rounded-2xl border border-line shadow-2xl object-contain" />
+      <p id="lightboxCaption" class="text-xs text-neutral-400 mt-2 font-mono"></p>
+    </div>
+  </div>
+
+  <!-- ==================== TOAST NOTIFICATION CONTAINER ==================== -->
+  <div id="toastContainer" class="fixed top-20 right-4 z-50 flex flex-col gap-2 max-w-xs sm:max-w-sm w-full pointer-events-none"></div>
+
+  <!-- ==================== FIREBASE CLOUD FIRESTORE BRIDGE (OPTIONAL AUTO-SYNC) ==================== -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getFirestore,
+      doc,
+      setDoc,
+      deleteDoc,
+      onSnapshot,
+      collection
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    /**
+     * Optional Firebase Cloud Firestore Sync Bridge:
+     * Automatically activates when the hosting environment injects `__firebase_config`.
+     * Uses strict paths: /artifacts/{appId}/public/data/{collectionName}
+     */
+    window.FirebaseCloudSync = {
+      enabled: false,
+      db: null,
+      user: null,
+      appId: typeof __app_id !== "undefined" ? __app_id : "gearvault-prod",
+
+      async init(onRemoteEquipmentUpdate, onRemoteTransactionsUpdate) {
+        if (typeof __firebase_config === "undefined" || !__firebase_config) {
+          return false;
+        }
+        try {
+          const firebaseConfig =
+            typeof __firebase_config === "string"
+              ? JSON.parse(__firebase_config)
+              : __firebase_config;
+
+          const app = initializeApp(firebaseConfig);
+          const auth = getAuth(app);
+          this.db = getFirestore(app);
+
+          // Authenticate first before any Firestore operations
+          if (typeof __initial_auth_token !== "undefined" && __initial_auth_token) {
+            const cred = await signInWithCustomToken(auth, __initial_auth_token);
+            this.user = cred.user;
+          } else {
+            const cred = await signInAnonymously(auth);
+            this.user = cred.user;
+          }
+
+          if (!this.user) return false;
+          this.enabled = true;
+
+          // Simple collection() queries with error callbacks (no orderBy/where)
+          const eqCol = collection(this.db, "artifacts", this.appId, "public", "data", "equipment");
+          const txCol = collection(this.db, "artifacts", this.appId, "public", "data", "transactions");
+
+          onSnapshot(
+            eqCol,
+            (snapshot) => {
+              const items = [];
+              snapshot.forEach((docSnap) => items.push(docSnap.data()));
+              onRemoteEquipmentUpdate(items);
+            },
+            (err) => console.warn("Firestore equipment listener error:", err)
+          );
+
+          onSnapshot(
+            txCol,
+            (snapshot) => {
+              const txs = [];
+              snapshot.forEach((docSnap) => txs.push(docSnap.data()));
+              onRemoteTransactionsUpdate(txs);
+            },
+            (err) => console.warn("Firestore transactions listener error:", err)
+          );
+
+          return true;
+        } catch (err) {
+          console.warn("Firebase Cloud Sync unavailable, running on IndexedDB:", err);
+          this.enabled = false;
+          return false;
+        }
+      },
+
+      async upsertEquipment(item) {
+        if (!this.enabled || !this.user || !this.db) return;
+        const ref = doc(this.db, "artifacts", this.appId, "public", "data", "equipment", item.id);
+        await setDoc(ref, item);
+      },
+
+      async removeEquipment(id) {
+        if (!this.enabled || !this.user || !this.db) return;
+        const ref = doc(this.db, "artifacts", this.appId, "public", "data", "equipment", id);
+        await deleteDoc(ref);
+      },
+
+      async upsertTransaction(tx) {
+        if (!this.enabled || !this.user || !this.db) return;
+        const ref = doc(this.db, "artifacts", this.appId, "public", "data", "transactions", tx.receiptId);
+        // Guard against Firestore 1MB document limit when 5 photos are attached
+        const serializedSize = JSON.stringify(tx).length;
+        if (serializedSize > 900000) {
+          const compactTx = {
+            ...tx,
+            photos: tx.photos.map((p) => ({
+              name: p.name,
+              dataUrl: p.emailThumbUrl || p.dataUrl,
+            })),
+          };
+          await setDoc(ref, compactTx);
+        } else {
+          await setDoc(ref, tx);
+        }
+      },
+    };
+  </script>
+
+  <!-- ==================== MAIN APPLICATION & DATABASE SCRIPT ==================== -->
+  <script>
+    /**
+     * ============================================================================
+     * EMAILJS CONFIGURATION (EDIT CREDENTIALS HERE IN CODE ONLY)
+     * ============================================================================
+     * Replace the placeholder values below with your EmailJS account credentials:
+     *   - PUBLIC_KEY  : Found in EmailJS Dashboard -> Account -> General
+     *   - SERVICE_ID  : Found in EmailJS Dashboard -> Email Services
+     *   - TEMPLATE_ID : Found in EmailJS Dashboard -> Email Templates
+     *
+     * TEMPLATE PARAMETERS PASSED AUTOMATICALLY TO YOUR EMAILJS TEMPLATE:
+     *   - {{to_email}}         : Borrower's email address (set "To Email" in EmailJS to {{to_email}})
+     *   - {{borrower_email}}   : Borrower's email address
+     *   - {{reply_to}}         : Borrower's email address
+     *   - {{borrower_name}}    : Borrower's full name
+     *   - {{receipt_id}}       : Unique transaction receipt ID (e.g., GV-20261126-4821)
+     *   - {{checkout_date}}    : Timestamp when equipment was checked out
+     *   - {{event_start}}      : Formatted Event Start Date & Time
+     *   - {{event_end}}        : Formatted Event End Date & Time
+     *   - {{crew_members}}     : Formatted list of crew/members and assigned gear
+     *   - {{equipment_list}}   : Plain-text itemized list of borrowed gear & quantities
+     *   - {{{equipment_html}}} : Clean HTML table rows (<tr>...</tr>) for HTML email templates
+     *   - {{total_items}}      : Total unit count borrowed
+     *   - {{photo_count}}      : Number of attached evidence photos (1-5)
+     *   - {{photo_1}} .. {{photo_5}} : Compressed base64 data URLs of the evidence photos
+     * ============================================================================
+     */
+    const EMAILJS_CONFIG = {
+      PUBLIC_KEY: 'YqO0eiY74z2d7PgG2',
+      SERVICE_ID: 'service_rjx555q',
+      TEMPLATE_ID: 'template_bihdsvc',
+    };
+
+    // ==================== PRELOADED 29-ITEM PRODUCTION MASTERLIST ====================
+    const DEFAULT_MASTERLIST = [
+      { id: 'eq_01', category: 'Camera', name: 'Canon M50 MII', totalQty: 1, availableQty: 1 },
+      { id: 'eq_02', category: 'Laptop', name: 'ASUS TUF F15', totalQty: 1, availableQty: 1 },
+      { id: 'eq_03', category: 'Lens', name: 'Canon Kit Lens 15-45mm', totalQty: 1, availableQty: 1 },
+      { id: 'eq_04', category: 'Lens', name: 'Canon 50mm f1.8', totalQty: 1, availableQty: 1 },
+      { id: 'eq_05', category: 'Lens Adapter', name: 'Viltrox EF-M 0.71x', totalQty: 1, availableQty: 1 },
+      { id: 'eq_06', category: 'Flash', name: 'Godox 520 II', totalQty: 1, availableQty: 1 },
+      { id: 'eq_07', category: 'Gimbal', name: 'DJI RS4 Mini', totalQty: 1, availableQty: 1 },
+      { id: 'eq_08', category: 'Video Transmitter', name: '200m Lemorele Wireless Transmitter', totalQty: 1, availableQty: 1 },
+      { id: 'eq_09', category: 'Mobile Gimbal', name: 'TNW Mobile Gimbal with arm', totalQty: 1, availableQty: 1 },
+      { id: 'eq_10', category: 'Wireless Microphone', name: 'DJI Mic Mini 2', totalQty: 1, availableQty: 1 },
+      { id: 'eq_11', category: 'Battery', name: 'Canon LP-E12', totalQty: 3, availableQty: 3 },
+      { id: 'eq_12', category: 'Battery', name: 'Energizer 2000mAh Rechargable', totalQty: 1, availableQty: 1 },
+      { id: 'eq_13', category: 'Charger', name: 'Canon Battery Charger', totalQty: 2, availableQty: 2 },
+      { id: 'eq_14', category: 'Battery', name: 'NP750', totalQty: 2, availableQty: 2 },
+      { id: 'eq_15', category: 'Charger', name: 'NP750 Charger', totalQty: 1, availableQty: 1 },
+      { id: 'eq_16', category: 'Memory Card', name: '32GB San Disk', totalQty: 1, availableQty: 1 },
+      { id: 'eq_17', category: 'Camera Strap', name: 'Camera Strap', totalQty: 1, availableQty: 1 },
+      { id: 'eq_18', category: 'Camera', name: 'Fujifilm X-A3 (Orion)', totalQty: 1, availableQty: 1 },
+      { id: 'eq_19', category: 'Drone', name: 'DJI Neo 2 (Orion)', totalQty: 1, availableQty: 1 },
+      { id: 'eq_20', category: 'Light', name: 'Photix Continous Light (Journ)', totalQty: 1, availableQty: 1 },
+      { id: 'eq_21', category: 'Reader', name: 'SD Card Reader', totalQty: 1, availableQty: 1 },
+      { id: 'eq_22', category: 'Cable', name: 'HDMI to Type C', totalQty: 1, availableQty: 1 },
+      { id: 'eq_23', category: 'Cable', name: 'Vention HDMI Cable', totalQty: 2, availableQty: 2 },
+      { id: 'eq_24', category: 'Audio', name: 'Essager Ground Control', totalQty: 1, availableQty: 1 },
+      { id: 'eq_25', category: 'Video', name: 'Video Capture Card', totalQty: 2, availableQty: 2 },
+      { id: 'eq_26', category: 'Audio', name: 'Vention USB Sound Card', totalQty: 1, availableQty: 1 },
+      { id: 'eq_27', category: 'Cable', name: '15m Ethernet Cable', totalQty: 1, availableQty: 1 },
+      { id: 'eq_28', category: 'Cable', name: '5m Ethernet Cable', totalQty: 1, availableQty: 1 },
+      { id: 'eq_29', category: 'Reader', name: 'OTG Reader (Judea)', totalQty: 1, availableQty: 1 },
+    ];
+
+    /**
+     * ============================================================================
+     * PERSISTENT DATABASE LAYER (GearVaultDB: IndexedDB + Cloud Firestore Sync)
+     * ============================================================================
+     * Uses IndexedDB (`GearVaultDatabase` with `equipment` & `transactions` stores)
+     * so full photo evidence and stock counts persist reliably without size limits,
+     * and automatically syncs with Firebase Firestore when available.
+     */
+    const GearVaultDB = {
+      DB_NAME: 'GearVaultDatabase',
+      DB_VERSION: 1,
+      idb: null,
+      cloudActive: false,
+
+      openIndexedDB() {
+        return new Promise((resolve, reject) => {
+          const request = indexedDB.open(this.DB_NAME, this.DB_VERSION);
+
+          request.onupgradeneeded = (event) => {
+            const db = event.target.result;
+            if (!db.objectStoreNames.contains('equipment')) {
+              db.createObjectStore('equipment', { keyPath: 'id' });
+            }
+            if (!db.objectStoreNames.contains('transactions')) {
+              db.createObjectStore('transactions', { keyPath: 'receiptId' });
+            }
+          };
+
+          request.onsuccess = (event) => {
+            this.idb = event.target.result;
+            resolve(this.idb);
+          };
+
+          request.onerror = (event) => {
+            reject(event.target.error);
+          };
+        });
+      },
+
+      getAllFromStore(storeName) {
+        return new Promise((resolve, reject) => {
+          if (!this.idb) return resolve([]);
+          const tx = this.idb.transaction(storeName, 'readonly');
+          const store = tx.objectStore(storeName);
+          const req = store.getAll();
+          req.onsuccess = () => resolve(req.result || []);
+          req.onerror = () => reject(req.error);
+        });
+      },
+
+      putInStore(storeName, record) {
+        return new Promise((resolve, reject) => {
+          if (!this.idb) return resolve();
+          const tx = this.idb.transaction(storeName, 'readwrite');
+          const store = tx.objectStore(storeName);
+          const req = store.put(record);
+          req.onsuccess = () => resolve();
+          req.onerror = () => reject(req.error);
+        });
+      },
+
+      deleteFromStore(storeName, key) {
+        return new Promise((resolve, reject) => {
+          if (!this.idb) return resolve();
+          const tx = this.idb.transaction(storeName, 'readwrite');
+          const store = tx.objectStore(storeName);
+          const req = store.delete(key);
+          req.onsuccess = () => resolve();
+          req.onerror = () => reject(req.error);
+        });
+      },
+
+      async init(onRemoteEq, onRemoteTx) {
+        updateDbStatusBadge('syncing');
+        await this.openIndexedDB();
+
+        let equipment = await this.getAllFromStore('equipment');
+        let transactions = await this.getAllFromStore('transactions');
+
+        // Seed exact 29-item masterlist on first run if empty
+        if (equipment.length === 0) {
+          equipment = DEFAULT_MASTERLIST.map((item, idx) => ({ ...item, sortOrder: idx }));
+          for (const item of equipment) {
+            await this.putInStore('equipment', item);
+          }
+        }
+
+        // Sort equipment cleanly by original order (newest custom additions first)
+        equipment.sort((a, b) => (a.sortOrder ?? -1) - (b.sortOrder ?? -1));
+        // Sort transactions newest first
+        transactions.sort((a, b) => new Date(b.checkoutDate) - new Date(a.checkoutDate));
+
+        // Attempt optional Cloud Firestore sync if environment config exists
+        if (window.FirebaseCloudSync) {
+          this.cloudActive = await window.FirebaseCloudSync.init(
+            async (remoteEq) => {
+              if (remoteEq.length > 0) {
+                for (const item of remoteEq) {
+                  await this.putInStore('equipment', item);
+                }
+                remoteEq.sort((a, b) => (a.sortOrder ?? -1) - (b.sortOrder ?? -1));
+                onRemoteEq(remoteEq);
+              } else {
+                // Push initial local seed to cloud
+                for (const item of equipment) {
+                  await window.FirebaseCloudSync.upsertEquipment(item);
+                }
+              }
+            },
+            async (remoteTx) => {
+              if (remoteTx.length > 0) {
+                for (const tx of remoteTx) {
+                  await this.putInStore('transactions', tx);
+                }
+                remoteTx.sort((a, b) => new Date(b.checkoutDate) - new Date(a.checkoutDate));
+                onRemoteTx(remoteTx);
+              }
+            }
+          );
+        }
+
+        updateDbStatusBadge('synced');
+        return { equipment, transactions };
+      },
+
+      async saveEquipmentItem(item) {
+        updateDbStatusBadge('syncing');
+        await this.putInStore('equipment', item);
+        if (this.cloudActive && window.FirebaseCloudSync) {
+          await window.FirebaseCloudSync.upsertEquipment(item);
+        }
+        updateDbStatusBadge('synced');
+      },
+
+      async deleteEquipmentItem(id) {
+        updateDbStatusBadge('syncing');
+        await this.deleteFromStore('equipment', id);
+        if (this.cloudActive && window.FirebaseCloudSync) {
+          await window.FirebaseCloudSync.removeEquipment(id);
+        }
+        updateDbStatusBadge('synced');
+      },
+
+      async saveTransactionRecord(tx) {
+        updateDbStatusBadge('syncing');
+        await this.putInStore('transactions', tx);
+        if (this.cloudActive && window.FirebaseCloudSync) {
+          await window.FirebaseCloudSync.upsertTransaction(tx);
+        }
+        updateDbStatusBadge('synced');
+      },
+    };
+
+    // ==================== APPLICATION STATE ====================
+    let state = {
+      inventory: [],
+      cart: [], // In-memory active borrow cart: [{ equipmentId, qty }]
+      transactions: [],
+      selectedCategory: 'All',
+      activeMainTab: 'masterlist',
+      txFilter: 'all', // 'all' | 'active' | 'returned'
+      crewMembers: [{ id: 'crew_1', name: '', gearNote: '' }],
+      attachedPhotos: [], // [{ id, name, dataUrl, emailThumbUrl, sizeKb }]
+      activeReceiptId: null,
+      pendingConfirmCallback: null,
+    };
+
+    // ==================== STARTUP ====================
+    window.addEventListener('DOMContentLoaded', async () => {
+      try {
+        const loaded = await GearVaultDB.init(
+          (remoteEquipment) => {
+            state.inventory = remoteEquipment;
+            reconcileCartWithStock();
+            renderAll();
+          },
+          (remoteTransactions) => {
+            state.transactions = remoteTransactions;
+            renderStats();
+            renderTransactions();
+          }
+        );
+
+        state.inventory = loaded.equipment;
+        state.transactions = loaded.transactions;
+      } catch (err) {
+        console.error('Database initialization error:', err);
+        state.inventory = DEFAULT_MASTERLIST.map((item, idx) => ({ ...item, sortOrder: idx }));
+        updateDbStatusBadge('error');
+      }
+
+      renderAll();
+    });
+
+    function renderAll() {
+      renderStats();
+      renderCategoryPills();
+      renderInventory();
+      renderCart();
+      renderCrewRows();
+      renderPhotoPreviews();
+      renderTransactions();
+    }
+
+    function reconcileCartWithStock() {
+      state.cart = state.cart
+        .map((c) => {
+          const eq = state.inventory.find((i) => i.id === c.equipmentId);
+          if (!eq || eq.availableQty <= 0) return null;
+          return { equipmentId: c.equipmentId, qty: Math.min(c.qty, eq.availableQty) };
+        })
+        .filter(Boolean);
+    }
+
+    function updateDbStatusBadge(status) {
+      const dot = document.getElementById('dbStatusDot');
+      const text = document.getElementById('dbStatusText');
+      const badge = document.getElementById('dbStatusBadge');
+      if (!dot || !text || !badge) return;
+
+      if (status === 'syncing') {
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-brand animate-ping';
+        text.textContent = 'DB: SAVING...';
+        badge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-elevated border border-brand/40 text-[10px] font-mono font-bold text-brand';
+      } else if (status === 'error') {
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-red-500';
+        text.textContent = 'DB: MEMORY MODE';
+        badge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-elevated border border-red-500/40 text-[10px] font-mono font-bold text-red-400';
+      } else {
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400';
+        text.textContent = 'DB: SAVED & SYNCED';
+        badge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-elevated border border-line text-[10px] font-mono font-bold text-emerald-400';
+        badge.title = GearVaultDB.cloudActive
+          ? 'Synced to Cloud Database & IndexedDB'
+          : 'Saved locally in GearVaultDatabase (IndexedDB)';
+      }
+    }
+
+    // ==================== NAVIGATION & STATS ====================
+    function switchMainTab(tab) {
+      state.activeMainTab = tab;
+      const masterSec = document.getElementById('masterlistSection');
+      const txSec = document.getElementById('transactionsSection');
+
+      const dMaster = document.getElementById('navMasterlistDesktop');
+      const dTx = document.getElementById('navTransactionsDesktop');
+      const mMaster = document.getElementById('navMasterlistMobile');
+      const mTx = document.getElementById('navTransactionsMobile');
+
+      if (tab === 'masterlist') {
+        masterSec.classList.remove('hidden');
+        txSec.classList.add('hidden');
+
+        dMaster.className = 'px-4 py-1.5 rounded-lg text-sm font-bold transition-all bg-brand text-black';
+        dTx.className = 'px-4 py-1.5 rounded-lg text-sm font-bold transition-all text-neutral-300 hover:text-white flex items-center gap-2';
+
+        mMaster.className = 'flex-1 py-2 rounded-xl text-xs font-extrabold transition-all bg-brand text-black';
+        mTx.className = 'flex-1 py-2 rounded-xl text-xs font-extrabold transition-all bg-surface text-neutral-300 border border-line flex items-center justify-center gap-1.5';
+      } else {
+        masterSec.classList.add('hidden');
+        txSec.classList.remove('hidden');
+
+        dTx.className = 'px-4 py-1.5 rounded-lg text-sm font-bold transition-all bg-brand text-black flex items-center gap-2';
+        dMaster.className = 'px-4 py-1.5 rounded-lg text-sm font-bold transition-all text-neutral-300 hover:text-white';
+
+        mTx.className = 'flex-1 py-2 rounded-xl text-xs font-extrabold transition-all bg-brand text-black flex items-center justify-center gap-1.5';
+        mMaster.className = 'flex-1 py-2 rounded-xl text-xs font-extrabold transition-all bg-surface text-neutral-300 border border-line';
+        renderTransactions();
+      }
+    }
+
+    function renderStats() {
+      const totalUnits = state.inventory.reduce((acc, item) => acc + item.totalQty, 0);
+      const availableUnits = state.inventory.reduce((acc, item) => acc + item.availableQty, 0);
+      const borrowedUnits = totalUnits - availableUnits;
+      const activeEvents = state.transactions.filter((t) => t.status === 'active').length;
+
+      document.getElementById('statTotalUnits').textContent = totalUnits;
+      document.getElementById('statTotalTypes').textContent = `${state.inventory.length} items`;
+      document.getElementById('statAvailableUnits').textContent = availableUnits;
+      document.getElementById('statBorrowedUnits').textContent = borrowedUnits;
+      document.getElementById('statActiveEvents').textContent = activeEvents;
+
+      const badgeDesktop = document.getElementById('activeCheckoutsBadgeDesktop');
+      const badgeMobile = document.getElementById('activeCheckoutsBadgeMobile');
+      if (activeEvents > 0) {
+        badgeDesktop.textContent = activeEvents;
+        badgeDesktop.classList.remove('hidden');
+        badgeMobile.textContent = activeEvents;
+        badgeMobile.classList.remove('hidden');
+      } else {
+        badgeDesktop.classList.add('hidden');
+        badgeMobile.classList.add('hidden');
+      }
+    }
+
+    // ==================== MASTERLIST RENDERING & STOCK MANAGEMENT ====================
+    function getUniqueCategories() {
+      const cats = new Set(state.inventory.map((i) => i.category.trim()).filter(Boolean));
+      return ['All', ...Array.from(cats)];
+    }
+
+    function renderCategoryPills() {
+      const container = document.getElementById('categoryPillsContainer');
+      const categories = getUniqueCategories();
+
+      if (!categories.includes(state.selectedCategory)) {
+        state.selectedCategory = 'All';
+      }
+
+      container.innerHTML = categories
+        .map((cat) => {
+          const isActive = state.selectedCategory === cat;
+          const count =
+            cat === 'All'
+              ? state.inventory.length
+              : state.inventory.filter((i) => i.category.toLowerCase() === cat.toLowerCase()).length;
+
+          return `
+            <button
+              type="button"
+              onclick="selectCategory('${escapeHtml(cat)}')"
+              class="px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all flex items-center gap-1.5 shrink-0 ${
+                isActive
+                  ? 'bg-brand text-black shadow-sm'
+                  : 'bg-void text-neutral-300 border border-line hover:border-brand/50 hover:text-white'
+              }"
+            >
+              <span>${escapeHtml(cat)}</span>
+              <span class="text-[10px] font-mono px-1.5 py-0.2 rounded-md ${
+                isActive ? 'bg-black/20 text-black' : 'bg-surface text-neutral-400'
+              }">${count}</span>
+            </button>
+          `;
+        })
+        .join('');
+    }
+
+    function selectCategory(cat) {
+      state.selectedCategory = cat;
+      renderCategoryPills();
+      renderInventory();
+    }
+
+    function clearSearch() {
+      document.getElementById('searchInput').value = '';
+      renderInventory();
+    }
+
+    function renderInventory() {
+      const searchInput = document.getElementById('searchInput');
+      const query = searchInput.value.trim().toLowerCase();
+      const availableOnly = document.getElementById('availableOnlyCheckbox').checked;
+      const clearBtn = document.getElementById('clearSearchBtn');
+
+      if (query.length > 0) {
+        clearBtn.classList.remove('hidden');
+      } else {
+        clearBtn.classList.add('hidden');
+      }
+
+      const filtered = state.inventory.filter((item) => {
+        const matchesCat =
+          state.selectedCategory === 'All' ||
+          item.category.toLowerCase() === state.selectedCategory.toLowerCase();
+        const matchesQuery =
+          !query ||
+          item.name.toLowerCase().includes(query) ||
+          item.category.toLowerCase().includes(query);
+        const matchesAvail = !availableOnly || item.availableQty > 0;
+        return matchesCat && matchesQuery && matchesAvail;
+      });
+
+      document.getElementById('inventoryResultLabel').textContent = `Showing ${filtered.length} of ${state.inventory.length} equipment items`;
+
+      const grid = document.getElementById('inventoryGrid');
+      if (filtered.length === 0) {
+        grid.innerHTML = `
+          <div class="col-span-full bg-surface border border-line rounded-2xl p-10 text-center space-y-3">
+            <p class="text-base font-bold text-white">No equipment matches your filters</p>
+            <p class="text-xs text-neutral-400">Clear your search filter or add new gear to your masterlist.</p>
+            <button type="button" onclick="resetFilters()" class="px-4 py-2 rounded-xl bg-brand text-black text-xs font-extrabold">
+              Reset Filters
+            </button>
+          </div>
+        `;
+        return;
+      }
+
+      grid.innerHTML = filtered
+        .map((item) => {
+          const cartEntry = state.cart.find((c) => c.equipmentId === item.id);
+          const inCartQty = cartEntry ? cartEntry.qty : 0;
+          const remainingCanAdd = item.availableQty - inCartQty;
+          const isOut = item.availableQty === 0;
+          const isMaxedInCart = !isOut && remainingCanAdd <= 0;
+          const borrowedOutCount = item.totalQty - item.availableQty;
+
+          let availBadgeClass = 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30';
+          if (isOut) {
+            availBadgeClass = 'bg-red-500/15 text-red-400 border-red-500/30';
+          } else if (item.availableQty < item.totalQty) {
+            availBadgeClass = 'bg-amber-500/15 text-amber-400 border-amber-500/30';
+          }
+
+          return `
+            <div class="bg-surface border ${
+              inCartQty > 0 ? 'border-brand/70 orange-glow' : 'border-line hover:border-brand/40'
+            } rounded-2xl p-4 flex flex-col justify-between transition-all">
+              <div>
+                <!-- Top Row: Category Badge & Inline Stock Adjuster + Delete -->
+                <div class="flex items-center justify-between gap-2 mb-2.5">
+                  <span class="px-2.5 py-1 rounded-lg bg-brand/15 border border-brand/30 text-brand text-[11px] font-extrabold uppercase tracking-wider truncate">
+                    ${escapeHtml(item.category)}
+                  </span>
+
+                  <div class="flex items-center gap-1 shrink-0">
+                    <!-- Inline Owned Stock Stepper (- / +) -->
+                    <div class="inline-flex items-center bg-void border border-line rounded-lg p-0.5" title="Adjust total owned stock quantity">
+                      <button
+                        type="button"
+                        onclick="adjustItemStock('${item.id}', -1)"
+                        ${item.totalQty <= Math.max(1, borrowedOutCount) ? 'disabled' : ''}
+                        class="w-6 h-6 rounded-md hover:bg-elevated text-neutral-300 hover:text-white font-bold text-xs flex items-center justify-center disabled:opacity-30 disabled:pointer-events-none"
+                        title="Decrease total owned stock"
+                      >−</button>
+                      <span class="px-1.5 text-[10px] font-mono text-neutral-400 select-none">QTY</span>
+                      <button
+                        type="button"
+                        onclick="adjustItemStock('${item.id}', 1)"
+                        class="w-6 h-6 rounded-md hover:bg-elevated text-neutral-300 hover:text-brand font-bold text-xs flex items-center justify-center"
+                        title="Increase total owned stock"
+                      >+</button>
+                    </div>
+
+                    <button
+                      type="button"
+                      onclick="promptDeleteEquipment('${item.id}')"
+                      title="Delete equipment item"
+                      class="p-1.5 rounded-lg text-neutral-400 hover:text-red-400 hover:bg-elevated transition-colors"
+                    >
+                      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Brand / Model Name -->
+                <h3 class="text-base font-bold text-white leading-snug mb-3">
+                  ${escapeHtml(item.name)}
+                </h3>
+              </div>
+
+              <!-- Bottom Row: Stock Availability & Add to Borrow Cart -->
+              <div class="pt-3 border-t border-line flex items-center justify-between gap-2">
+                <div class="flex flex-col">
+                  <span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-mono font-bold border ${availBadgeClass}">
+                    ${item.availableQty} / ${item.totalQty} Avail
+                  </span>
+                  ${
+                    inCartQty > 0
+                      ? `<span class="text-[11px] text-brand font-bold mt-1">${inCartQty} in cart</span>`
+                      : ''
+                  }
+                </div>
+
+                <button
+                  type="button"
+                  onclick="addToCart('${item.id}')"
+                  ${isOut || isMaxedInCart ? 'disabled' : ''}
+                  class="px-3.5 py-2.5 rounded-xl text-xs font-extrabold flex items-center gap-1.5 transition-all ${
+                    isOut
+                      ? 'bg-elevated text-neutral-500 cursor-not-allowed'
+                      : isMaxedInCart
+                      ? 'bg-brand/20 text-brand border border-brand/40 cursor-not-allowed'
+                      : 'bg-brand hover:bg-brand-hover active:bg-brand-active text-black shadow-sm'
+                  }"
+                >
+                  ${
+                    isOut
+                      ? '<span>Out of Stock</span>'
+                      : isMaxedInCart
+                      ? '<span>Max in Cart</span>'
+                      : `<span>+ Borrow</span>`
+                  }
+                </button>
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    function resetFilters() {
+      state.selectedCategory = 'All';
+      document.getElementById('searchInput').value = '';
+      document.getElementById('availableOnlyCheckbox').checked = false;
+      renderCategoryPills();
+      renderInventory();
+    }
+
+    async function adjustItemStock(equipmentId, delta) {
+      const item = state.inventory.find((i) => i.id === equipmentId);
+      if (!item) return;
+
+      const borrowedOut = item.totalQty - item.availableQty;
+      const newTotal = item.totalQty + delta;
+
+      if (newTotal < Math.max(1, borrowedOut)) {
+        showToast(
+          borrowedOut > 0
+            ? `Cannot reduce below ${borrowedOut} unit(s) currently out on event.`
+            : 'Minimum quantity is 1. Use the trash icon to delete.',
+          'info'
+        );
+        return;
+      }
+
+      item.totalQty = newTotal;
+      item.availableQty = newTotal - borrowedOut;
+
+      reconcileCartWithStock();
+      await GearVaultDB.saveEquipmentItem(item);
+      renderStats();
+      renderInventory();
+      renderCart();
+      showToast(`Updated "${item.name}" stock to ${item.totalQty}.`, 'success');
+    }
+
+    // ==================== ADD & DELETE EQUIPMENT ====================
+    function openAddEquipmentModal() {
+      const datalist = document.getElementById('categorySuggestions');
+      const cats = getUniqueCategories().filter((c) => c !== 'All');
+      datalist.innerHTML = cats.map((c) => `<option value="${escapeHtml(c)}">`).join('');
+
+      document.getElementById('addEquipmentForm').reset();
+      document.getElementById('eqQtyInput').value = 1;
+
+      const modal = document.getElementById('addEquipmentModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      setTimeout(() => document.getElementById('eqCategoryInput').focus(), 50);
+    }
+
+    function closeAddEquipmentModal() {
+      const modal = document.getElementById('addEquipmentModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    async function handleAddEquipmentSubmit(event) {
+      event.preventDefault();
+      const category = document.getElementById('eqCategoryInput').value.trim();
+      const name = document.getElementById('eqNameInput').value.trim();
+      const qty = parseInt(document.getElementById('eqQtyInput').value, 10);
+
+      if (!category || !name || isNaN(qty) || qty < 1) {
+        showToast('Please enter a valid category, model name, and quantity.', 'error');
+        return;
+      }
+
+      const minSortOrder = state.inventory.reduce(
+        (min, item) => Math.min(min, item.sortOrder ?? 0),
+        0
+      );
+
+      const newItem = {
+        id: 'eq_' + Date.now(),
+        category,
+        name,
+        totalQty: qty,
+        availableQty: qty,
+        sortOrder: minSortOrder - 1,
+      };
+
+      state.inventory.unshift(newItem);
+      await GearVaultDB.saveEquipmentItem(newItem);
+
+      closeAddEquipmentModal();
+      renderStats();
+      renderCategoryPills();
+      renderInventory();
+      showToast(`Added "${name}" (${qty}) to database.`, 'success');
+    }
+
+    function promptDeleteEquipment(equipmentId) {
+      const item = state.inventory.find((i) => i.id === equipmentId);
+      if (!item) return;
+
+      const borrowedOut = item.totalQty - item.availableQty;
+      if (borrowedOut > 0) {
+        showToast(`Cannot delete "${item.name}" while ${borrowedOut} unit(s) are borrowed out.`, 'error');
+        return;
+      }
+
+      openConfirmDialog(
+        'Delete Equipment',
+        `Remove "${item.name}" (${item.category}) from the database?`,
+        async () => {
+          state.inventory = state.inventory.filter((i) => i.id !== equipmentId);
+          state.cart = state.cart.filter((c) => c.equipmentId !== equipmentId);
+          await GearVaultDB.deleteEquipmentItem(equipmentId);
+          renderStats();
+          renderCategoryPills();
+          renderInventory();
+          renderCart();
+          showToast(`Deleted "${item.name}".`, 'info');
+        }
+      );
+    }
+
+    // ==================== BORROW CART DRAWER ====================
+    function toggleCartDrawer(open) {
+      const drawer = document.getElementById('cartDrawer');
+      const backdrop = document.getElementById('cartDrawerBackdrop');
+
+      if (open) {
+        backdrop.classList.remove('hidden');
+        drawer.classList.remove('translate-x-full');
+        document.body.style.overflow = 'hidden';
+      } else {
+        backdrop.classList.add('hidden');
+        drawer.classList.add('translate-x-full');
+        document.body.style.overflow = '';
+      }
+    }
+
+    function addToCart(equipmentId) {
+      const item = state.inventory.find((i) => i.id === equipmentId);
+      if (!item || item.availableQty <= 0) {
+        showToast('Item is currently out of stock.', 'error');
+        return;
+      }
+
+      const existing = state.cart.find((c) => c.equipmentId === equipmentId);
+      if (existing) {
+        if (existing.qty >= item.availableQty) {
+          showToast(`All ${item.availableQty} available unit(s) already in cart.`, 'info');
+          return;
+        }
+        existing.qty += 1;
+      } else {
+        state.cart.push({ equipmentId, qty: 1 });
+      }
+
+      renderInventory();
+      renderCart();
+      showToast(`Added "${item.name}" to Borrow Cart.`, 'success');
+    }
+
+    function updateCartQty(equipmentId, delta) {
+      const item = state.inventory.find((i) => i.id === equipmentId);
+      const cartIdx = state.cart.findIndex((c) => c.equipmentId === equipmentId);
+      if (cartIdx === -1 || !item) return;
+
+      const nextQty = state.cart[cartIdx].qty + delta;
+      if (nextQty <= 0) {
+        state.cart.splice(cartIdx, 1);
+      } else if (nextQty > item.availableQty) {
+        showToast(`Only ${item.availableQty} available in stock.`, 'info');
+        return;
+      } else {
+        state.cart[cartIdx].qty = nextQty;
+      }
+
+      renderInventory();
+      renderCart();
+    }
+
+    function removeFromCart(equipmentId) {
+      state.cart = state.cart.filter((c) => c.equipmentId !== equipmentId);
+      renderInventory();
+      renderCart();
+    }
+
+    function clearCart() {
+      state.cart = [];
+      renderInventory();
+      renderCart();
+      showToast('Borrow Cart cleared.', 'info');
+    }
+
+    function renderCart() {
+      const totalUnits = state.cart.reduce((sum, c) => sum + c.qty, 0);
+      document.getElementById('headerCartCount').textContent = totalUnits;
+      document.getElementById('mobileBarCount').textContent = totalUnits;
+      document.getElementById('drawerCartSubtitle').textContent = `${totalUnits} unit${totalUnits === 1 ? '' : 's'} selected across ${state.cart.length} item${state.cart.length === 1 ? '' : 's'}`;
+      document.getElementById('cartItemBadge').textContent = `${totalUnits} units`;
+
+      const clearBtn = document.getElementById('clearCartBtn');
+      if (state.cart.length > 0) {
+        clearBtn.classList.remove('hidden');
+      } else {
+        clearBtn.classList.add('hidden');
+      }
+
+      const listEl = document.getElementById('cartItemsList');
+      if (state.cart.length === 0) {
+        listEl.innerHTML = `
+          <div class="p-6 rounded-2xl bg-void/70 border border-dashed border-line text-center space-y-1.5">
+            <p class="text-sm font-bold text-neutral-300">Your Borrow Cart is empty</p>
+            <p class="text-xs text-neutral-500">Tap "+ Borrow" on items in the Inventory Masterlist.</p>
+          </div>
+        `;
+        return;
+      }
+
+      listEl.innerHTML = state.cart
+        .map((entry) => {
+          const item = state.inventory.find((i) => i.id === entry.equipmentId);
+          if (!item) return '';
+          return `
+            <div class="p-3 rounded-xl bg-void border border-line flex items-center justify-between gap-3">
+              <div class="min-w-0 flex-1">
+                <span class="text-[10px] font-extrabold uppercase tracking-wider text-brand">${escapeHtml(item.category)}</span>
+                <p class="text-sm font-bold text-white truncate">${escapeHtml(item.name)}</p>
+                <p class="text-[11px] text-neutral-400">Available stock: ${item.availableQty}</p>
+              </div>
+
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onclick="updateCartQty('${item.id}', -1)"
+                  class="w-8 h-8 rounded-lg bg-surface hover:bg-elevated border border-line text-white font-bold flex items-center justify-center"
+                >−</button>
+                <span class="w-7 text-center font-mono text-sm font-extrabold text-brand">${entry.qty}</span>
+                <button
+                  type="button"
+                  onclick="updateCartQty('${item.id}', 1)"
+                  ${entry.qty >= item.availableQty ? 'disabled' : ''}
+                  class="w-8 h-8 rounded-lg bg-surface hover:bg-elevated border border-line text-white font-bold flex items-center justify-center disabled:opacity-40"
+                >+</button>
+                <button
+                  type="button"
+                  onclick="removeFromCart('${item.id}')"
+                  title="Remove from cart"
+                  class="ml-1 p-1.5 rounded-lg text-neutral-400 hover:text-red-400 hover:bg-elevated"
+                >✕</button>
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    // ==================== EVENT SCHEDULE & CREW MEMBERS ====================
+    function toLocalDatetimeInputValue(dateObj) {
+      const pad = (n) => String(n).padStart(2, '0');
+      return `${dateObj.getFullYear()}-${pad(dateObj.getMonth() + 1)}-${pad(dateObj.getDate())}T${pad(
+        dateObj.getHours()
+      )}:${pad(dateObj.getMinutes())}`;
+    }
+
+    function setQuickNowStart() {
+      document.getElementById('eventStartInput').value = toLocalDatetimeInputValue(new Date());
+    }
+
+    function setQuickPlusHours(hours) {
+      const startVal = document.getElementById('eventStartInput').value;
+      const base = startVal ? new Date(startVal) : new Date();
+      if (!startVal) {
+        document.getElementById('eventStartInput').value = toLocalDatetimeInputValue(base);
+      }
+      base.setHours(base.getHours() + hours);
+      document.getElementById('eventEndInput').value = toLocalDatetimeInputValue(base);
+    }
+
+    function addCrewRow() {
+      state.crewMembers.push({
+        id: 'crew_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        name: '',
+        gearNote: '',
+      });
+      renderCrewRows();
+    }
+
+    function removeCrewRow(id) {
+      if (state.crewMembers.length <= 1) {
+        showToast('At least one crew member row is needed.', 'info');
+        return;
+      }
+      state.crewMembers = state.crewMembers.filter((m) => m.id !== id);
+      renderCrewRows();
+    }
+
+    function updateCrewField(id, field, value) {
+      const member = state.crewMembers.find((m) => m.id === id);
+      if (member) {
+        member[field] = value;
+      }
+    }
+
+    function renderCrewRows() {
+      const container = document.getElementById('crewListContainer');
+      container.innerHTML = state.crewMembers
+        .map(
+          (member, idx) => `
+          <div class="flex items-center gap-2">
+            <input
+              type="text"
+              value="${escapeHtml(member.name)}"
+              oninput="updateCrewField('${member.id}', 'name', this.value)"
+              placeholder="Member #${idx + 1} Name (e.g. Orion)"
+              class="flex-1 min-w-0 px-3 py-2.5 rounded-xl bg-void border border-line focus:border-brand focus:outline-none text-xs sm:text-sm text-white placeholder-neutral-500"
+            />
+            <input
+              type="text"
+              value="${escapeHtml(member.gearNote)}"
+              oninput="updateCrewField('${member.id}', 'gearNote', this.value)"
+              placeholder="Role / Assigned Gear"
+              class="flex-1 min-w-0 px-3 py-2.5 rounded-xl bg-void border border-line focus:border-brand focus:outline-none text-xs sm:text-sm text-white placeholder-neutral-500"
+            />
+            ${
+              state.crewMembers.length > 1
+                ? `<button type="button" onclick="removeCrewRow('${member.id}')" class="p-2.5 rounded-xl bg-void hover:bg-red-950/40 border border-line text-neutral-400 hover:text-red-400 shrink-0" title="Remove member">✕</button>`
+                : ''
+            }
+          </div>
+        `
+        )
+        .join('');
+    }
+
+    // ==================== PHOTO EVIDENCE UPLOAD & CANVAS COMPRESSION ====================
+    async function handlePhotoUpload(event) {
+      const files = Array.from(event.target.files || []);
+      event.target.value = '';
+      if (files.length === 0) return;
+
+      const remainingSlots = 5 - state.attachedPhotos.length;
+      if (remainingSlots <= 0) {
+        showToast('Maximum of 5 photos already attached.', 'error');
+        return;
+      }
+
+      const filesToProcess = files.slice(0, remainingSlots);
+      if (files.length > remainingSlots) {
+        showToast(`Only ${remainingSlots} more photo(s) allowed (max 5 total).`, 'info');
+      }
+
+      const notice = document.getElementById('photoProcessingNotice');
+      notice.classList.remove('hidden');
+
+      try {
+        for (const file of filesToProcess) {
+          if (!file.type.startsWith('image/')) continue;
+          const compressed = await compressImageFile(file);
+          state.attachedPhotos.push({
+            id: 'photo_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+            name: file.name,
+            dataUrl: compressed.receiptUrl,
+            emailThumbUrl: compressed.emailUrl,
+            sizeKb: compressed.sizeKb,
+          });
+        }
+      } catch (err) {
+        console.error('Image compression error:', err);
+        showToast('Could not process one of the selected images.', 'error');
+      } finally {
+        notice.classList.add('hidden');
+        renderPhotoPreviews();
+      }
+    }
+
+    /**
+     * Compresses an uploaded image via HTML5 Canvas:
+     * - receiptUrl: max 720px width, JPEG 0.7 quality (stored in DB & digital receipt)
+     * - emailUrl: max 280px width, JPEG 0.5 quality (safe for EmailJS variable payload limits)
+     */
+    function compressImageFile(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('File read failed'));
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onerror = () => reject(new Error('Invalid image'));
+          img.onload = () => {
+            const receiptUrl = resizeCanvasToJpeg(img, 720, 0.7);
+            const emailUrl = resizeCanvasToJpeg(img, 280, 0.5);
+            const sizeKb = Math.round((receiptUrl.length * 3) / 4 / 1024);
+            resolve({ receiptUrl, emailUrl, sizeKb });
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function resizeCanvasToJpeg(img, maxWidth, quality) {
+      let width = img.width;
+      let height = img.height;
+      if (width > maxWidth) {
+        height = Math.round((height * maxWidth) / width);
+        width = maxWidth;
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, width, height);
+      return canvas.toDataURL('image/jpeg', quality);
+    }
+
+    function removePhoto(photoId) {
+      state.attachedPhotos = state.attachedPhotos.filter((p) => p.id !== photoId);
+      renderPhotoPreviews();
+    }
+
+    function renderPhotoPreviews() {
+      const count = state.attachedPhotos.length;
+      const badge = document.getElementById('photoCounterBadge');
+      badge.textContent = `${count} / 5`;
+      badge.className = `px-2.5 py-1 rounded-lg border text-xs font-mono font-bold ${
+        count >= 1
+          ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-400'
+          : 'bg-void border-line text-neutral-300'
+      }`;
+
+      const uploadLabel = document.getElementById('photoUploadLabel');
+      if (count >= 5) {
+        uploadLabel.classList.add('opacity-50', 'pointer-events-none');
+      } else {
+        uploadLabel.classList.remove('opacity-50', 'pointer-events-none');
+      }
+
+      const grid = document.getElementById('photoPreviewGrid');
+      grid.innerHTML = state.attachedPhotos
+        .map(
+          (photo, idx) => `
+          <div class="relative group aspect-square rounded-xl overflow-hidden bg-void border border-line">
+            <img
+              src="${photo.dataUrl}"
+              alt="Evidence ${idx + 1}"
+              onclick="openLightbox('${photo.dataUrl}', 'Photo #${idx + 1} (${photo.sizeKb} KB)')"
+              class="w-full h-full object-cover cursor-zoom-in"
+            />
+            <span class="absolute bottom-1 left-1 px-1.5 py-0.2 rounded bg-black/75 text-[10px] font-mono text-white">
+              #${idx + 1}
+            </span>
+            <button
+              type="button"
+              onclick="removePhoto('${photo.id}')"
+              title="Remove photo"
+              class="absolute top-1 right-1 w-6 h-6 rounded-full bg-black/80 hover:bg-red-600 text-white text-xs font-bold flex items-center justify-center shadow"
+            >✕</button>
+          </div>
+        `
+        )
+        .join('');
+    }
+
+    // ==================== CHECKOUT & EMAILJS BORROWER DISPATCH ====================
+    function isEmailJsConfiguredInCode() {
+      return Boolean(
+        EMAILJS_CONFIG.PUBLIC_KEY &&
+          EMAILJS_CONFIG.PUBLIC_KEY !== 'YOUR_EMAILJS_PUBLIC_KEY' &&
+          EMAILJS_CONFIG.SERVICE_ID &&
+          EMAILJS_CONFIG.SERVICE_ID !== 'YOUR_EMAILJS_SERVICE_ID' &&
+          EMAILJS_CONFIG.TEMPLATE_ID &&
+          EMAILJS_CONFIG.TEMPLATE_ID !== 'YOUR_EMAILJS_TEMPLATE_ID'
+      );
+    }
+
+    function formatReadableDateTime(isoString) {
+      if (!isoString) return 'N/A';
+      try {
+        const d = new Date(isoString);
+        return d.toLocaleString('en-US', {
+          weekday: 'short',
+          month: 'short',
+          day: 'numeric',
+          year: 'numeric',
+          hour: 'numeric',
+          minute: '2-digit',
+        });
+      } catch (e) {
+        return isoString;
+      }
+    }
+
+    function calculateDurationLabel(startIso, endIso) {
+      try {
+        const diffMs = new Date(endIso) - new Date(startIso);
+        if (diffMs <= 0) return '';
+        const totalMins = Math.round(diffMs / 60000);
+        const hrs = Math.floor(totalMins / 60);
+        const mins = totalMins % 60;
+        if (hrs === 0) return `${mins}m`;
+        if (mins === 0) return `${hrs}h`;
+        return `${hrs}h ${mins}m`;
+      } catch (e) {
+        return '';
+      }
+    }
+
+    async function submitCheckout() {
+      // 1. Validate Borrow Cart
+      if (state.cart.length === 0) {
+        showToast('Add at least 1 equipment item to your Borrow Cart.', 'error');
+        return;
+      }
+
+      // 2. Validate Borrower Full Name & Email Address
+      const borrowerName = document.getElementById('borrowerNameInput').value.trim();
+      const borrowerEmail = document.getElementById('borrowerEmailInput').value.trim();
+
+      if (!borrowerName) {
+        showToast('Please enter the Borrower Full Name.', 'error');
+        document.getElementById('borrowerNameInput').focus();
+        return;
+      }
+
+      if (!borrowerEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(borrowerEmail)) {
+        showToast('Please enter a valid Borrower Email Address.', 'error');
+        document.getElementById('borrowerEmailInput').focus();
+        return;
+      }
+
+      // 3. Validate Event Start & End Date/Time
+      const eventStart = document.getElementById('eventStartInput').value;
+      const eventEnd = document.getElementById('eventEndInput').value;
+
+      if (!eventStart || !eventEnd) {
+        showToast('Please set both Event Start and End Date & Time.', 'error');
+        return;
+      }
+
+      if (new Date(eventEnd) <= new Date(eventStart)) {
+        showToast('Event End Date & Time must be after Event Start.', 'error');
+        return;
+      }
+
+      // 4. Validate Crew Members
+      const validCrew = state.crewMembers
+        .map((m) => ({ name: m.name.trim(), gearNote: m.gearNote.trim() }))
+        .filter((m) => m.name.length > 0);
+
+      if (validCrew.length === 0) {
+        showToast('Please add at least 1 crew member handling the equipment.', 'error');
+        return;
+      }
+
+      // 5. Validate Photo Evidence (1 to 5 photos)
+      if (state.attachedPhotos.length < 1 || state.attachedPhotos.length > 5) {
+        showToast('Please attach 1 to 5 photo evidences before confirming.', 'error');
+        return;
+      }
+
+      // 6. Verify Live Stock Availability
+      for (const cartEntry of state.cart) {
+        const eq = state.inventory.find((i) => i.id === cartEntry.equipmentId);
+        if (!eq || eq.availableQty < cartEntry.qty) {
+          showToast(`Insufficient stock for "${eq ? eq.name : 'item'}".`, 'error');
+          return;
+        }
+      }
+
+      setCheckoutLoading(true);
+
+      try {
+        // Deduct borrowed quantities & persist each updated equipment item to DB
+        const borrowedItemsSnapshot = [];
+        for (const cartEntry of state.cart) {
+          const eq = state.inventory.find((i) => i.id === cartEntry.equipmentId);
+          eq.availableQty -= cartEntry.qty;
+          await GearVaultDB.saveEquipmentItem(eq);
+
+          borrowedItemsSnapshot.push({
+            equipmentId: eq.id,
+            category: eq.category,
+            name: eq.name,
+            qty: cartEntry.qty,
+          });
+        }
+
+        const totalUnits = borrowedItemsSnapshot.reduce((sum, i) => sum + i.qty, 0);
+        const now = new Date();
+        const dateStamp = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(
+          now.getDate()
+        ).padStart(2, '0')}`;
+        const randomCode = Math.floor(1000 + Math.random() * 9000);
+        const receiptId = `GV-${dateStamp}-${randomCode}`;
+
+        const txRecord = {
+          receiptId,
+          checkoutDate: now.toISOString(),
+          borrowerName,
+          borrowerEmail,
+          eventStart,
+          eventEnd,
+          crew: validCrew,
+          items: borrowedItemsSnapshot,
+          totalUnits,
+          photos: state.attachedPhotos.map((p) => ({
+            name: p.name,
+            dataUrl: p.dataUrl,
+            emailThumbUrl: p.emailThumbUrl || p.dataUrl,
+          })),
+          status: 'active',
+          returnedAt: null,
+          emailStatus: 'pending', // 'sent' | 'failed' | 'unconfigured'
+          emailError: '',
+        };
+
+        // Send Email Confirmation Directly to Borrower via EmailJS
+        const emailResult = await sendBorrowerReceiptEmail(txRecord);
+        txRecord.emailStatus = emailResult.status;
+        txRecord.emailError = emailResult.error || '';
+
+        // Save Transaction to Persistent Database (IndexedDB + Cloud Sync)
+        state.transactions.unshift(txRecord);
+        await GearVaultDB.saveTransactionRecord(txRecord);
+
+        // Reset Borrow Cart & Checkout Form
+        state.cart = [];
+        document.getElementById('borrowerNameInput').value = '';
+        document.getElementById('borrowerEmailInput').value = '';
+        document.getElementById('eventStartInput').value = '';
+        document.getElementById('eventEndInput').value = '';
+        state.crewMembers = [{ id: 'crew_' + Date.now(), name: '', gearNote: '' }];
+        state.attachedPhotos = [];
+
+        renderAll();
+        toggleCartDrawer(false);
+        openReceiptModal(receiptId);
+
+        if (txRecord.emailStatus === 'sent') {
+          showToast(`Saved to DB & emailed receipt to ${borrowerEmail}!`, 'success');
+        } else if (txRecord.emailStatus === 'unconfigured') {
+          showToast(`Saved to DB (${receiptId}). Set EMAILJS_CONFIG in code to send live emails.`, 'info');
+        } else {
+          showToast(`Saved to DB, but email failed: ${txRecord.emailError}`, 'error');
+        }
+      } catch (err) {
+        console.error('Checkout error:', err);
+        showToast('An error occurred while saving the checkout transaction.', 'error');
+      } finally {
+        setCheckoutLoading(false);
+      }
+    }
+
+    function setCheckoutLoading(isLoading) {
+      const btn = document.getElementById('confirmCheckoutBtn');
+      const icon = document.getElementById('checkoutBtnIcon');
+      const spinner = document.getElementById('checkoutBtnSpinner');
+      const text = document.getElementById('checkoutBtnText');
+
+      btn.disabled = isLoading;
+      if (isLoading) {
+        icon.classList.add('hidden');
+        spinner.classList.remove('hidden');
+        text.textContent = 'Saving & Emailing Borrower...';
+      } else {
+        icon.classList.remove('hidden');
+        spinner.classList.add('hidden');
+        text.textContent = 'Confirm Borrow & Email Borrower';
+      }
+    }
+
+    /**
+     * Dispatches receipt email to `txRecord.borrowerEmail` using `EMAILJS_CONFIG`
+     */
+    async function sendBorrowerReceiptEmail(txRecord) {
+      if (!isEmailJsConfiguredInCode()) {
+        return {
+          status: 'unconfigured',
+          error: 'EMAILJS_CONFIG keys in index.html still have placeholder values.',
+        };
+      }
+
+      if (typeof emailjs === 'undefined') {
+        return {
+          status: 'failed',
+          error: 'EmailJS SDK failed to load (check internet connection).',
+        };
+      }
+
+      const crewFormatted = txRecord.crew
+        .map((c, idx) => `${idx + 1}. ${c.name}${c.gearNote ? ` — ${c.gearNote}` : ''}`)
+        .join('\n');
+
+      const equipmentPlainList = txRecord.items
+        .map((item, idx) => `${idx + 1}. [${item.category}] ${item.name} (Qty: ${item.qty})`)
+        .join('\n');
+
+      const equipmentHtmlRows = txRecord.items
+        .map(
+          (item) =>
+            `<tr>
+              <td style="padding:8px 10px;border-bottom:1px solid #2A2A2A;color:#F5F5F5;">${escapeHtml(item.name)}</td>
+              <td style="padding:8px 10px;border-bottom:1px solid #2A2A2A;color:#A3A3A3;">${escapeHtml(item.category)}</td>
+              <td style="padding:8px 10px;border-bottom:1px solid #2A2A2A;color:#FF6B00;font-weight:bold;text-align:right;">${item.qty}</td>
+            </tr>`
+        )
+        .join('');
+
+      const thumbUrls = txRecord.photos.map((p) => p.emailThumbUrl || p.dataUrl);
+
+      const templateParams = {
+        to_email: txRecord.borrowerEmail,
+        borrower_email: txRecord.borrowerEmail,
+        reply_to: txRecord.borrowerEmail,
+        borrower_name: txRecord.borrowerName,
+        receipt_id: txRecord.receiptId,
+        checkout_date: formatReadableDateTime(txRecord.checkoutDate),
+        event_start: formatReadableDateTime(txRecord.eventStart),
+        event_end: formatReadableDateTime(txRecord.eventEnd),
+        crew_members: crewFormatted,
+        equipment_list: equipmentPlainList,
+        equipment_html: equipmentHtmlRows,
+        total_items: String(txRecord.totalUnits),
+        photo_count: String(txRecord.photos.length),
+        photo_1: thumbUrls[0] || '',
+        photo_2: thumbUrls[1] || '',
+        photo_3: thumbUrls[2] || '',
+        photo_4: thumbUrls[3] || '',
+        photo_5: thumbUrls[4] || '',
+      };
+
+      try {
+        emailjs.init({ publicKey: EMAILJS_CONFIG.PUBLIC_KEY });
+        await emailjs.send(EMAILJS_CONFIG.SERVICE_ID, EMAILJS_CONFIG.TEMPLATE_ID, templateParams);
+        return { status: 'sent' };
+      } catch (err) {
+        const errMsg = (err && (err.text || err.message)) || 'EmailJS send failed';
+        // Fallback if combined photo base64 strings exceed EmailJS's 50KB dynamic variable cap
+        if (errMsg.toLowerCase().includes('size') || errMsg.toLowerCase().includes('large') || err.status === 413) {
+          try {
+            const compactParams = {
+              ...templateParams,
+              photo_1: thumbUrls[0] || '',
+              photo_2: '',
+              photo_3: '',
+              photo_4: '',
+              photo_5: '',
+            };
+            await emailjs.send(EMAILJS_CONFIG.SERVICE_ID, EMAILJS_CONFIG.TEMPLATE_ID, compactParams);
+            return { status: 'sent' };
+          } catch (retryErr) {
+            return { status: 'failed', error: retryErr.text || retryErr.message || errMsg };
+          }
+        }
+        return { status: 'failed', error: errMsg };
+      }
+    }
+
+    async function resendReceiptEmail(receiptId) {
+      const txRecord = state.transactions.find((t) => t.receiptId === receiptId);
+      if (!txRecord) return;
+
+      showToast(`Sending receipt to ${txRecord.borrowerEmail}...`, 'info');
+      const result = await sendBorrowerReceiptEmail(txRecord);
+      txRecord.emailStatus = result.status;
+      txRecord.emailError = result.error || '';
+
+      await GearVaultDB.saveTransactionRecord(txRecord);
+      openReceiptModal(receiptId);
+      renderTransactions();
+
+      if (result.status === 'sent') {
+        showToast(`Email sent to ${txRecord.borrowerEmail}!`, 'success');
+      } else if (result.status === 'unconfigured') {
+        showToast('Update EMAILJS_CONFIG in index.html to send live emails.', 'info');
+      } else {
+        showToast(`Email failed: ${result.error}`, 'error');
+      }
+    }
+
+    // ==================== DIGITAL RECEIPT MODAL ====================
+    function openReceiptModal(receiptId) {
+      const tx = state.transactions.find((t) => t.receiptId === receiptId);
+      if (!tx) return;
+      state.activeReceiptId = receiptId;
+
+      const banner = document.getElementById('receiptEmailStatusBanner');
+      if (tx.emailStatus === 'sent') {
+        banner.className =
+          'no-print px-5 py-3 border-b border-emerald-500/30 bg-emerald-500/10 text-emerald-300 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2 shrink-0';
+        banner.innerHTML = `
+          <span>✓ Confirmation email sent to borrower: <strong>${escapeHtml(tx.borrowerEmail)}</strong></span>
+          <button type="button" onclick="resendReceiptEmail('${tx.receiptId}')" class="px-2.5 py-1 rounded bg-emerald-500/20 border border-emerald-500/40 font-bold text-white self-start sm:self-auto">
+            Resend Email to Borrower
+          </button>
+        `;
+      } else if (tx.emailStatus === 'unconfigured') {
+        banner.className =
+          'no-print px-5 py-3 border-b border-amber-500/30 bg-amber-500/10 text-amber-200 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2 shrink-0';
+        banner.innerHTML = `
+          <span>Saved in DB. Set <strong>EMAILJS_CONFIG</strong> in code to email <strong>${escapeHtml(tx.borrowerEmail)}</strong>.</span>
+          <button type="button" onclick="resendReceiptEmail('${tx.receiptId}')" class="px-2.5 py-1 rounded bg-brand text-black font-extrabold self-start sm:self-auto">
+            Send Email Now
+          </button>
+        `;
+      } else {
+        banner.className =
+          'no-print px-5 py-3 border-b border-red-500/30 bg-red-500/10 text-red-300 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2 shrink-0';
+        banner.innerHTML = `
+          <span>⚠ Email delivery failed (${escapeHtml(tx.emailError)}). Saved in DB.</span>
+          <button type="button" onclick="resendReceiptEmail('${tx.receiptId}')" class="px-2.5 py-1 rounded bg-red-500/20 border border-red-500/40 font-bold text-white self-start sm:self-auto">
+            Resend Email to Borrower
+          </button>
+        `;
+      }
+
+      const duration = calculateDurationLabel(tx.eventStart, tx.eventEnd);
+      const area = document.getElementById('printableReceiptArea');
+
+      area.innerHTML = `
+        <!-- Receipt Header -->
+        <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4 border-b border-line pb-5">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="px-2.5 py-0.5 rounded bg-brand text-black font-extrabold text-xs tracking-wider">GEARVAULT</span>
+              <span class="text-xs font-mono text-neutral-400">EQUIPMENT BORROW RECEIPT</span>
+            </div>
+            <h2 class="text-xl sm:text-2xl font-extrabold text-white mt-2">${escapeHtml(tx.borrowerName)}</h2>
+            <p class="text-xs text-brand font-semibold">${escapeHtml(tx.borrowerEmail)}</p>
+            <p class="text-[11px] text-neutral-400 mt-1">Checked out: ${formatReadableDateTime(tx.checkoutDate)}</p>
+          </div>
+
+          <div class="sm:text-right">
+            <span class="inline-block px-3 py-1 rounded-lg font-mono text-xs font-extrabold ${
+              tx.status === 'active'
+                ? 'bg-brand/15 text-brand border border-brand/40'
+                : 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/40'
+            }">
+              ${tx.status === 'active' ? 'OUT / ACTIVE' : 'RETURNED'}
+            </span>
+            <p class="font-mono text-sm font-bold text-white mt-1.5">${escapeHtml(tx.receiptId)}</p>
+            ${
+              tx.returnedAt
+                ? `<p class="text-[11px] text-emerald-400 mt-0.5">Returned: ${formatReadableDateTime(tx.returnedAt)}</p>`
+                : ''
+            }
+          </div>
+        </div>
+
+        <!-- Event Schedule Block -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-void border border-line rounded-xl p-4">
+          <div>
+            <p class="text-[11px] uppercase tracking-wider text-neutral-400 font-semibold">Event Start</p>
+            <p class="text-sm font-bold text-white mt-0.5">${formatReadableDateTime(tx.eventStart)}</p>
+          </div>
+          <div>
+            <p class="text-[11px] uppercase tracking-wider text-neutral-400 font-semibold">
+              Event End ${duration ? `<span class="text-brand">(${duration})</span>` : ''}
+            </p>
+            <p class="text-sm font-bold text-white mt-0.5">${formatReadableDateTime(tx.eventEnd)}</p>
+          </div>
+        </div>
+
+        <!-- Crew / Members -->
+        <div>
+          <h4 class="text-xs font-extrabold uppercase tracking-wider text-brand mb-2">Crew / Members Assigned</h4>
+          <div class="flex flex-wrap gap-2">
+            ${tx.crew
+              .map(
+                (c) => `
+              <div class="px-3 py-1.5 rounded-xl bg-void border border-line text-xs">
+                <span class="font-bold text-white">${escapeHtml(c.name)}</span>
+                ${c.gearNote ? `<span class="text-neutral-400"> — ${escapeHtml(c.gearNote)}</span>` : ''}
+              </div>
+            `
+              )
+              .join('')}
+          </div>
+        </div>
+
+        <!-- Itemized Borrowed Equipment Table -->
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <h4 class="text-xs font-extrabold uppercase tracking-wider text-brand">Borrowed Equipment</h4>
+            <span class="text-xs font-mono text-neutral-400">${tx.totalUnits} Total Units</span>
+          </div>
+          <div class="border border-line rounded-xl overflow-hidden">
+            <table class="w-full text-left text-xs sm:text-sm">
+              <thead class="bg-void text-neutral-400 text-[11px] uppercase">
+                <tr>
+                  <th class="py-2.5 px-3.5">Equipment</th>
+                  <th class="py-2.5 px-3.5">Category</th>
+                  <th class="py-2.5 px-3.5 text-right">Qty</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-line">
+                ${tx.items
+                  .map(
+                    (it) => `
+                  <tr>
+                    <td class="py-2.5 px-3.5 font-semibold text-white">${escapeHtml(it.name)}</td>
+                    <td class="py-2.5 px-3.5 text-neutral-400">${escapeHtml(it.category)}</td>
+                    <td class="py-2.5 px-3.5 text-right font-mono font-extrabold text-brand">${it.qty}</td>
+                  </tr>
+                `
+                  )
+                  .join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Photo Evidence Gallery -->
+        <div>
+          <h4 class="text-xs font-extrabold uppercase tracking-wider text-brand mb-2">
+            Photo Evidence (${tx.photos.length} Attached)
+          </h4>
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            ${tx.photos
+              .map(
+                (p, idx) => `
+              <div class="rounded-xl overflow-hidden border border-line bg-void aspect-video">
+                <img
+                  src="${p.dataUrl}"
+                  alt="Evidence ${idx + 1}"
+                  onclick="openLightbox('${p.dataUrl}', '${escapeHtml(tx.receiptId)} - Photo #${idx + 1}')"
+                  class="w-full h-full object-cover cursor-zoom-in"
+                />
+              </div>
+            `
+              )
+              .join('')}
+          </div>
+        </div>
+      `;
+
+      const modal = document.getElementById('receiptModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeReceiptModal() {
+      const modal = document.getElementById('receiptModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function copyReceiptSummary() {
+      const tx = state.transactions.find((t) => t.receiptId === state.activeReceiptId);
+      if (!tx) return;
+
+      const text = [
+        `GEARVAULT EQUIPMENT RECEIPT (${tx.receiptId})`,
+        `Borrower: ${tx.borrowerName} (${tx.borrowerEmail})`,
+        `Checkout Date: ${formatReadableDateTime(tx.checkoutDate)}`,
+        `Event Start: ${formatReadableDateTime(tx.eventStart)}`,
+        `Event End: ${formatReadableDateTime(tx.eventEnd)}`,
+        `Status: ${tx.status === 'active' ? 'OUT / ACTIVE' : 'RETURNED'}`,
+        ``,
+        `CREW / MEMBERS:`,
+        ...tx.crew.map((c) => `- ${c.name}${c.gearNote ? ` (${c.gearNote})` : ''}`),
+        ``,
+        `BORROWED EQUIPMENT (${tx.totalUnits} units):`,
+        ...tx.items.map((i) => `- [${i.category}] ${i.name} x${i.qty}`),
+      ].join('\n');
+
+      copyTextToClipboard(text, 'Receipt summary copied to clipboard!');
+    }
+
+    // ==================== TRANSACTIONS DATABASE VIEW & RETURN FLOW ====================
+    function setTransactionFilter(filter) {
+      state.txFilter = filter;
+      const buttons = {
+        all: document.getElementById('txFilterAll'),
+        active: document.getElementById('txFilterActive'),
+        returned: document.getElementById('txFilterReturned'),
+      };
+
+      Object.entries(buttons).forEach(([key, btn]) => {
+        if (key === filter) {
+          btn.className = 'px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-brand text-black transition-all whitespace-nowrap';
+        } else {
+          btn.className =
+            'px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-void text-neutral-300 border border-line hover:text-white transition-all whitespace-nowrap';
+        }
+      });
+
+      renderTransactions();
+    }
+
+    function renderTransactions() {
+      const container = document.getElementById('transactionsListContainer');
+      const query = document.getElementById('txSearchInput').value.trim().toLowerCase();
+
+      const filtered = state.transactions.filter((tx) => {
+        const matchesStatus = state.txFilter === 'all' || tx.status === state.txFilter;
+        const matchesQuery =
+          !query ||
+          tx.receiptId.toLowerCase().includes(query) ||
+          tx.borrowerName.toLowerCase().includes(query) ||
+          tx.borrowerEmail.toLowerCase().includes(query) ||
+          tx.crew.some((m) => m.name.toLowerCase().includes(query) || (m.gearNote || '').toLowerCase().includes(query)) ||
+          tx.items.some((i) => i.name.toLowerCase().includes(query) || i.category.toLowerCase().includes(query));
+        return matchesStatus && matchesQuery;
+      });
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="bg-surface border border-line rounded-2xl p-10 text-center space-y-2">
+            <p class="text-base font-bold text-white">No transactions found</p>
+            <p class="text-xs text-neutral-400">Check out equipment from the Inventory Masterlist to log a transaction.</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = filtered
+        .map((tx) => {
+          const isActive = tx.status === 'active';
+          return `
+            <div class="bg-surface border ${
+              isActive ? 'border-brand/40' : 'border-line'
+            } rounded-2xl p-4 sm:p-5 space-y-4">
+              <!-- Top Header Row -->
+              <div class="flex flex-col md:flex-row md:items-start justify-between gap-3">
+                <div class="space-y-1">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="font-mono text-xs font-extrabold text-brand">${escapeHtml(tx.receiptId)}</span>
+                    <span class="px-2 py-0.5 rounded-md text-[11px] font-extrabold ${
+                      isActive
+                        ? 'bg-brand/15 text-brand border border-brand/30'
+                        : 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+                    }">
+                      ${isActive ? 'OUT / ACTIVE' : 'RETURNED'}
+                    </span>
+                    ${
+                      tx.emailStatus === 'sent'
+                        ? `<span class="text-[11px] font-semibold text-emerald-400">✓ Emailed to Borrower</span>`
+                        : ''
+                    }
+                  </div>
+
+                  <h3 class="text-base sm:text-lg font-extrabold text-white">
+                    ${escapeHtml(tx.borrowerName)}
+                    <span class="text-xs font-normal text-neutral-400 ml-1">(${escapeHtml(tx.borrowerEmail)})</span>
+                  </h3>
+
+                  <p class="text-xs text-neutral-300">
+                    <span class="text-neutral-400">Event:</span>
+                    ${formatReadableDateTime(tx.eventStart)} → ${formatReadableDateTime(tx.eventEnd)}
+                  </p>
+                </div>
+
+                <!-- Action Buttons -->
+                <div class="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onclick="openReceiptModal('${tx.receiptId}')"
+                    class="px-3.5 py-2 rounded-xl bg-void hover:bg-elevated border border-line text-xs font-bold text-white transition-colors"
+                  >
+                    View / Print Receipt
+                  </button>
+                  ${
+                    isActive
+                      ? `<button
+                          type="button"
+                          onclick="promptMarkReturned('${tx.receiptId}')"
+                          class="px-3.5 py-2 rounded-xl bg-brand hover:bg-brand-hover text-black text-xs font-extrabold transition-colors"
+                        >
+                          Mark Returned
+                        </button>`
+                      : ''
+                  }
+                </div>
+              </div>
+
+              <!-- Borrowed Items & Crew Pills -->
+              <div class="grid grid-cols-1 lg:grid-cols-2 gap-3 pt-3 border-t border-line text-xs">
+                <div>
+                  <p class="text-[11px] font-bold uppercase tracking-wider text-neutral-400 mb-1.5">
+                    Borrowed Gear (${tx.totalUnits} units)
+                  </p>
+                  <div class="flex flex-wrap gap-1.5">
+                    ${tx.items
+                      .map(
+                        (it) =>
+                          `<span class="px-2.5 py-1 rounded-lg bg-void border border-line text-neutral-200">
+                            ${escapeHtml(it.name)} <strong class="text-brand font-mono">x${it.qty}</strong>
+                          </span>`
+                      )
+                      .join('')}
+                  </div>
+                </div>
+
+                <div>
+                  <p class="text-[11px] font-bold uppercase tracking-wider text-neutral-400 mb-1.5">
+                    Crew / Members (${tx.crew.length})
+                  </p>
+                  <div class="flex flex-wrap gap-1.5">
+                    ${tx.crew
+                      .map(
+                        (c) =>
+                          `<span class="px-2.5 py-1 rounded-lg bg-void border border-line text-neutral-200">
+                            <strong>${escapeHtml(c.name)}</strong>${
+                            c.gearNote ? ` <span class="text-neutral-400">(${escapeHtml(c.gearNote)})</span>` : ''
+                          }
+                          </span>`
+                      )
+                      .join('')}
+                  </div>
+                </div>
+              </div>
+
+              <!-- Photo Evidence Thumbnails Strip -->
+              <div class="pt-2 flex items-center gap-2 overflow-x-auto no-scrollbar">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-neutral-400 shrink-0 mr-1">
+                  Evidence (${tx.photos.length}):
+                </span>
+                ${tx.photos
+                  .map(
+                    (p, idx) => `
+                  <img
+                    src="${p.dataUrl}"
+                    alt="Evidence ${idx + 1}"
+                    onclick="openLightbox('${p.dataUrl}', '${escapeHtml(tx.receiptId)} - Photo #${idx + 1}')"
+                    class="w-12 h-12 rounded-lg object-cover border border-line cursor-zoom-in shrink-0 hover:border-brand transition-colors"
+                  />
+                `
+                  )
+                  .join('')}
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    function promptMarkReturned(receiptId) {
+      const tx = state.transactions.find((t) => t.receiptId === receiptId);
+      if (!tx || tx.status !== 'active') return;
+
+      openConfirmDialog(
+        'Mark Equipment Returned',
+        `Confirm return of all ${tx.totalUnits} unit(s) borrowed by ${tx.borrowerName} (${tx.receiptId})? Available stock in the database will be restored immediately.`,
+        async () => {
+          for (const borrowed of tx.items) {
+            const eq = state.inventory.find((i) => i.id === borrowed.equipmentId);
+            if (eq) {
+              eq.availableQty = Math.min(eq.totalQty, eq.availableQty + borrowed.qty);
+              await GearVaultDB.saveEquipmentItem(eq);
+            }
+          }
+
+          tx.status = 'returned';
+          tx.returnedAt = new Date().toISOString();
+          await GearVaultDB.saveTransactionRecord(tx);
+
+          renderStats();
+          renderInventory();
+          renderTransactions();
+          showToast(`Returned gear from ${tx.receiptId} to available stock!`, 'success');
+        }
+      );
+    }
+
+    // ==================== JSON DATABASE BACKUP EXPORT ====================
+    function exportDatabaseJson() {
+      const payload = {
+        exportedAt: new Date().toISOString(),
+        database: 'GearVaultDatabase',
+        equipment: state.inventory,
+        transactions: state.transactions,
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `gearvault-db-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('Database backup JSON exported!', 'success');
+    }
+
+    // ==================== CUSTOM CONFIRM DIALOG & LIGHTBOX ====================
+    function openConfirmDialog(title, message, onConfirm) {
+      document.getElementById('confirmDialogTitle').textContent = title;
+      document.getElementById('confirmDialogMessage').textContent = message;
+      state.pendingConfirmCallback = onConfirm;
+
+      const proceedBtn = document.getElementById('confirmDialogProceedBtn');
+      proceedBtn.onclick = async () => {
+        const cb = state.pendingConfirmCallback;
+        closeConfirmDialog();
+        if (typeof cb === 'function') await cb();
+      };
+
+      const modal = document.getElementById('confirmDialogModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeConfirmDialog() {
+      state.pendingConfirmCallback = null;
+      const modal = document.getElementById('confirmDialogModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function openLightbox(src, caption = '') {
+      document.getElementById('lightboxImg').src = src;
+      document.getElementById('lightboxCaption').textContent = caption;
+      const modal = document.getElementById('lightboxModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeLightbox() {
+      const modal = document.getElementById('lightboxModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    // ==================== UTILITIES ====================
+    function copyTextToClipboard(text, successMessage) {
+      try {
+        const textarea = document.createElement('textarea');
+        textarea.value = text;
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        document.execCommand('copy');
+        document.body.removeChild(textarea);
+        showToast(successMessage, 'success');
+      } catch (err) {
+        showToast('Unable to copy text in this browser context.', 'error');
+      }
+    }
+
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+
+      const styles = {
+        success: 'bg-surface border-emerald-500/60 text-emerald-300',
+        error: 'bg-surface border-red-500/60 text-red-300',
+        info: 'bg-surface border-brand/60 text-white',
+      };
+
+      const icons = {
+        success: '✓',
+        error: '⚠',
+        info: '●',
+      };
+
+      toast.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-2xl text-xs font-semibold flex items-center gap-2.5 transition-all duration-300 ${
+        styles[type] || styles.info
+      }`;
+      toast.innerHTML = `
+        <span class="text-sm font-extrabold ${type === 'info' ? 'text-brand' : ''}">${icons[type] || '●'}</span>
+        <span class="flex-1 leading-snug">${escapeHtml(message)}</span>
+      `;
+
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(-6px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 3500);
+    }
+  </script>
+</body>
+</html>
