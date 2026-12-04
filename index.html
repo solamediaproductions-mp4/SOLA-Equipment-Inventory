@@ -231,6 +231,26 @@
       </div>
     </div>
 
+    <!-- Diagnostic Banner when Cloud Database encounters a permission, auth, or network error -->
+    <div id="syncErrorBanner" class="hidden mb-5 p-4 rounded-2xl bg-red-500/10 border border-red-500/40 text-xs text-red-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div class="flex items-start gap-2.5">
+        <span class="text-red-400 font-extrabold text-sm shrink-0">⚠</span>
+        <div class="space-y-1">
+          <p class="font-extrabold text-red-300">
+            Cloud Sync Error <span id="syncErrorCodeBadge" class="ml-1 px-1.5 py-0.5 rounded bg-black/60 font-mono text-[11px] text-brand"></span>
+          </p>
+          <p id="syncErrorDetailText" class="text-red-200/90 leading-relaxed"></p>
+        </div>
+      </div>
+      <button
+        type="button"
+        onclick="retryCloudSync()"
+        class="px-3.5 py-2 rounded-xl bg-brand hover:bg-brand-hover text-black font-extrabold text-xs shrink-0 self-start sm:self-center transition-colors"
+      >
+        Retry Sync
+      </button>
+    </div>
+
     <!-- Top Quick Stats Strip -->
     <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
       <div class="bg-surface border border-line rounded-2xl p-4">
@@ -737,7 +757,7 @@
 
   <!-- ==================== MAIN APPLICATION, CLOUD DATABASE & EMAILJS MODULE ==================== -->
   <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { initializeApp, getApps, getApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import {
       getAuth,
       signInAnonymously,
@@ -745,6 +765,7 @@
     } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
     import {
       getFirestore,
+      initializeFirestore,
       doc,
       setDoc,
       deleteDoc,
@@ -776,7 +797,7 @@
      *   - {{photo_1}}..{{photo_5}} : Compressed base64 image data URLs
      * ============================================================================
      */
-    const EMAILJS_CONFIG = {
+const EMAILJS_CONFIG = {
       PUBLIC_KEY: 'YqO0eiY74z2d7PgG2',
       SERVICE_ID: 'service_rjx555q',
       TEMPLATE_ID: 'template_bihdsvc',
@@ -851,7 +872,47 @@
       db: null,
       user: null,
       cloudConnected: false,
+      lastError: null,
+      unsubEq: null,
+      unsubTx: null,
       appId: typeof __app_id !== 'undefined' ? __app_id : 'sola-media-productions',
+
+      getFriendlyErrorHint(err) {
+        const code = (err && err.code) || 'unknown-error';
+        const rawMsg = (err && err.message) || 'Unable to connect to Cloud Firestore.';
+
+        if (code === 'permission-denied') {
+          return {
+            code,
+            hint: 'Firestore Security Rules blocked access. In Firebase Console → Firestore Database → Rules, set "allow read, write: if request.auth != null;" and click Publish.',
+          };
+        }
+        if (code === 'auth/operation-not-allowed' || code === 'auth/admin-restricted-operation') {
+          return {
+            code,
+            hint: 'Anonymous Sign-In is disabled. In Firebase Console → Authentication → Sign-in method, enable "Anonymous" and click Save.',
+          };
+        }
+        if (code === 'auth/unauthorized-domain') {
+          return {
+            code,
+            hint: 'This website domain is not authorized in Firebase. Go to Firebase Console → Authentication → Settings → Authorized domains and add your github.io domain.',
+          };
+        }
+        if (code === 'not-found' || code === 'failed-precondition') {
+          return {
+            code,
+            hint: 'Cloud Firestore database not found. In Firebase Console → Databases & Storage → Cloud Firestore, make sure you created the "(default)" database.',
+          };
+        }
+        if (code === 'unavailable') {
+          return {
+            code,
+            hint: 'Network or firewall blocked Cloud Firestore. Check your internet connection or school/office Wi-Fi restrictions and tap Retry Sync.',
+          };
+        }
+        return { code, hint: rawMsg };
+      },
 
       resolveFirebaseConfig() {
         // 1. Check runtime-injected environment config first
@@ -956,6 +1017,18 @@
 
       async init(onEquipmentSync, onTransactionsSync) {
         updateDbStatusBadge('connecting');
+        hideSyncErrorBanner();
+        this.lastError = null;
+
+        // Clean up any prior real-time listeners on retry
+        if (typeof this.unsubEq === 'function') {
+          this.unsubEq();
+          this.unsubEq = null;
+        }
+        if (typeof this.unsubTx === 'function') {
+          this.unsubTx();
+          this.unsubTx = null;
+        }
 
         // Initialize offline IndexedDB cache first for fast startup
         try {
@@ -970,9 +1043,15 @@
         const config = this.resolveFirebaseConfig();
         if (config) {
           try {
-            const app = initializeApp(config);
+            const app = getApps().length ? getApp() : initializeApp(config);
             const auth = getAuth(app);
-            this.db = getFirestore(app);
+
+            // Auto-detect long polling so school/office/mobile firewalls don't break real-time sync
+            try {
+              this.db = initializeFirestore(app, { experimentalAutoDetectLongPolling: true });
+            } catch {
+              this.db = getFirestore(app);
+            }
 
             // RULE 3: Authenticate FIRST before any Firestore query or write
             if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
@@ -1002,24 +1081,29 @@
               }
 
               // Real-time listener for Equipment Masterlist across all devices
-              onSnapshot(
+              this.unsubEq = onSnapshot(
                 eqCol,
                 async (snapshot) => {
                   const items = [];
                   snapshot.forEach((docSnap) => items.push(docSnap.data()));
                   items.sort((a, b) => (a.sortOrder ?? -1) - (b.sortOrder ?? -1));
                   await this.idbReplaceStore('equipment', items);
+                  this.lastError = null;
+                  hideSyncErrorBanner();
+                  updateDbStatusBadge('cloud');
                   onEquipmentSync(items);
                 },
                 (err) => {
                   console.error('Cloud equipment listener error:', err);
+                  this.cloudConnected = false;
+                  this.lastError = this.getFriendlyErrorHint(err);
                   updateDbStatusBadge('error');
-                  showToast('Cloud DB permission or network error. Check database rules.', 'error');
+                  showSyncErrorBanner(this.lastError.code, this.lastError.hint);
                 }
               );
 
               // Real-time listener for Transactions across all devices
-              onSnapshot(
+              this.unsubTx = onSnapshot(
                 txCol,
                 async (snapshot) => {
                   const txs = [];
@@ -1030,7 +1114,10 @@
                 },
                 (err) => {
                   console.error('Cloud transactions listener error:', err);
+                  this.cloudConnected = false;
+                  this.lastError = this.getFriendlyErrorHint(err);
                   updateDbStatusBadge('error');
+                  showSyncErrorBanner(this.lastError.code, this.lastError.hint);
                 }
               );
 
@@ -1046,7 +1133,20 @@
           } catch (err) {
             console.error('Cloud database connection failed:', err);
             this.cloudConnected = false;
-            showToast('Cloud DB failed to connect. Running in local device mode.', 'error');
+            this.lastError = this.getFriendlyErrorHint(err);
+            updateDbStatusBadge('error');
+            showSyncErrorBanner(this.lastError.code, this.lastError.hint);
+            document.getElementById('localOnlyBanner').classList.add('hidden');
+
+            if (localEquipment.length === 0) {
+              localEquipment = DEFAULT_MASTERLIST.map((item) => ({ ...item }));
+              for (const item of localEquipment) {
+                await this.idbPut('equipment', item);
+              }
+            }
+            localEquipment.sort((a, b) => (a.sortOrder ?? -1) - (b.sortOrder ?? -1));
+            localTransactions.sort((a, b) => new Date(b.checkoutDate) - new Date(a.checkoutDate));
+            return { equipment: localEquipment, transactions: localTransactions };
           }
         }
 
@@ -1070,11 +1170,18 @@
         updateDbStatusBadge('saving');
         await this.idbPut('equipment', item);
         if (this.cloudConnected && this.user && this.db) {
-          const ref = doc(this.db, 'artifacts', this.appId, 'public', 'data', 'equipment', item.id);
-          await setDoc(ref, item);
-          updateDbStatusBadge('cloud');
+          try {
+            const ref = doc(this.db, 'artifacts', this.appId, 'public', 'data', 'equipment', item.id);
+            await setDoc(ref, item);
+            updateDbStatusBadge('cloud');
+          } catch (err) {
+            this.lastError = this.getFriendlyErrorHint(err);
+            updateDbStatusBadge('error');
+            showSyncErrorBanner(this.lastError.code, this.lastError.hint);
+            throw err;
+          }
         } else {
-          updateDbStatusBadge('local');
+          updateDbStatusBadge(this.lastError ? 'error' : 'local');
         }
       },
 
@@ -1082,11 +1189,18 @@
         updateDbStatusBadge('saving');
         await this.idbDelete('equipment', id);
         if (this.cloudConnected && this.user && this.db) {
-          const ref = doc(this.db, 'artifacts', this.appId, 'public', 'data', 'equipment', id);
-          await deleteDoc(ref);
-          updateDbStatusBadge('cloud');
+          try {
+            const ref = doc(this.db, 'artifacts', this.appId, 'public', 'data', 'equipment', id);
+            await deleteDoc(ref);
+            updateDbStatusBadge('cloud');
+          } catch (err) {
+            this.lastError = this.getFriendlyErrorHint(err);
+            updateDbStatusBadge('error');
+            showSyncErrorBanner(this.lastError.code, this.lastError.hint);
+            throw err;
+          }
         } else {
-          updateDbStatusBadge('local');
+          updateDbStatusBadge(this.lastError ? 'error' : 'local');
         }
       },
 
@@ -1094,23 +1208,30 @@
         updateDbStatusBadge('saving');
         await this.idbPut('transactions', tx);
         if (this.cloudConnected && this.user && this.db) {
-          const ref = doc(this.db, 'artifacts', this.appId, 'public', 'data', 'transactions', tx.receiptId);
-          // Enforce safe Firestore 1MB document ceiling for up to 5 photos
-          let payloadToSave = tx;
-          if (JSON.stringify(tx).length > 850000) {
-            payloadToSave = {
-              ...tx,
-              photos: tx.photos.map((p) => ({
-                name: p.name,
-                dataUrl: p.emailThumbUrl || p.dataUrl,
-                emailThumbUrl: p.emailThumbUrl || p.dataUrl,
-              })),
-            };
+          try {
+            const ref = doc(this.db, 'artifacts', this.appId, 'public', 'data', 'transactions', tx.receiptId);
+            // Enforce safe Firestore 1MB document ceiling for up to 5 photos
+            let payloadToSave = tx;
+            if (JSON.stringify(tx).length > 850000) {
+              payloadToSave = {
+                ...tx,
+                photos: tx.photos.map((p) => ({
+                  name: p.name,
+                  dataUrl: p.emailThumbUrl || p.dataUrl,
+                  emailThumbUrl: p.emailThumbUrl || p.dataUrl,
+                })),
+              };
+            }
+            await setDoc(ref, payloadToSave);
+            updateDbStatusBadge('cloud');
+          } catch (err) {
+            this.lastError = this.getFriendlyErrorHint(err);
+            updateDbStatusBadge('error');
+            showSyncErrorBanner(this.lastError.code, this.lastError.hint);
+            throw err;
           }
-          await setDoc(ref, payloadToSave);
-          updateDbStatusBadge('cloud');
         } else {
-          updateDbStatusBadge('local');
+          updateDbStatusBadge(this.lastError ? 'error' : 'local');
         }
       },
     };
@@ -1189,27 +1310,54 @@
       const badge = document.getElementById('dbStatusBadge');
       if (!dot || !text || !badge) return;
 
-      if (mode === 'connecting' || mode === 'saving') {
+      if (mode === 'connecting') {
         dot.className = 'w-1.5 h-1.5 rounded-full bg-brand animate-ping';
-        text.textContent = mode === 'connecting' ? 'CONNECTING DB...' : 'SYNCING...';
-        badge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-elevated border border-brand/40 text-[10px] font-mono font-bold text-brand';
+        text.textContent = 'CONNECTING DB...';
+        badge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-elevated border border-line text-[10px] font-mono font-bold text-neutral-300 transition-colors hover:border-brand/50';
+      } else if (mode === 'saving') {
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-brand animate-ping';
+        text.textContent = 'SYNCING...';
+        badge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-elevated border border-brand/40 text-[10px] font-mono font-bold text-brand transition-colors';
       } else if (mode === 'cloud') {
-        dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse';
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400';
         text.textContent = 'DB: CLOUD SYNCED';
-        badge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-elevated border border-emerald-500/40 text-[10px] font-mono font-bold text-emerald-400';
-      } else if (mode === 'local') {
-        dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-400';
-        text.textContent = 'DB: LOCAL ONLY';
-        badge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-elevated border border-amber-500/40 text-[10px] font-mono font-bold text-amber-300';
-      } else {
+        badge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-elevated border border-emerald-500/40 text-[10px] font-mono font-bold text-emerald-400 transition-colors hover:border-emerald-400';
+      } else if (mode === 'error') {
         dot.className = 'w-1.5 h-1.5 rounded-full bg-red-500';
         text.textContent = 'DB: SYNC ERROR';
-        badge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-elevated border border-red-500/40 text-[10px] font-mono font-bold text-red-400';
+        badge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-elevated border border-red-500/40 text-[10px] font-mono font-bold text-red-400 transition-colors hover:border-red-400';
+      } else {
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-400';
+        text.textContent = 'DB: LOCAL ONLY';
+        badge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-elevated border border-amber-500/40 text-[10px] font-mono font-bold text-amber-300 transition-colors hover:border-amber-400';
       }
     }
 
+    function showSyncErrorBanner(code, hint) {
+      const banner = document.getElementById('syncErrorBanner');
+      const codeEl = document.getElementById('syncErrorCodeBadge');
+      const detailEl = document.getElementById('syncErrorDetailText');
+      if (!banner || !codeEl || !detailEl) return;
+      codeEl.textContent = code || 'error';
+      detailEl.textContent = hint || 'Unable to sync with Cloud Firestore.';
+      banner.classList.remove('hidden');
+    }
+
+    function hideSyncErrorBanner() {
+      const banner = document.getElementById('syncErrorBanner');
+      if (banner) banner.classList.add('hidden');
+    }
+
+    async function retryCloudSync() {
+      showToast('Reconnecting to Cloud Database...', 'info');
+      await bootstrapApp();
+    }
+
     function showDbStatusInfo() {
-      if (SolaDB.cloudConnected) {
+      if (SolaDB.lastError) {
+        showSyncErrorBanner(SolaDB.lastError.code, SolaDB.lastError.hint);
+        showToast(`${SolaDB.lastError.code}: ${SolaDB.lastError.hint}`, 'error');
+      } else if (SolaDB.cloudConnected) {
         showToast('Live Cloud Sync is active! All phones & desktops stay synced automatically.', 'success');
       } else {
         showToast('Local device storage only. Add your CLOUD_DB_CONFIG keys in index.html to sync across devices.', 'info');
@@ -2835,6 +2983,7 @@
     Object.assign(window, {
       switchMainTab,
       showDbStatusInfo,
+      retryCloudSync,
       exportDatabaseJson,
       triggerImportDb,
       handleImportDbFile,
