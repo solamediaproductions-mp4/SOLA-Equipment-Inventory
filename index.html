@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SOLA Media Productions EQUIPMENT CHECKOUT</title>
+  <title>SOLA Media Productions // Equipment Inventory & Checkout</title>
 
   <!-- Google Fonts: Inter & JetBrains Mono -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -113,11 +113,14 @@
 </head>
 <body class="min-h-screen flex flex-col selection:bg-brand selection:text-black">
 
+  <!-- Hidden file input for JSON Database Import -->
+  <input id="importDbFileInput" type="file" accept=".json,application/json" onchange="handleImportDbFile(event)" class="hidden" />
+
   <!-- ==================== STICKY HEADER ==================== -->
   <header class="sticky top-0 z-40 bg-void/95 backdrop-blur-md border-b border-line">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
       <div class="flex items-center justify-between h-16 gap-2">
-        <!-- Brand Identity + Live DB Sync Badge -->
+        <!-- Brand Identity + Live Database Sync Status -->
         <div class="flex items-center gap-3 min-w-0">
           <div class="w-10 h-10 rounded-xl bg-brand flex items-center justify-center text-black font-extrabold shadow-lg shrink-0">
             <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
@@ -127,16 +130,22 @@
           </div>
           <div class="min-w-0">
             <div class="flex items-center gap-2 flex-wrap">
-              <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white">
-                SOLA<span class="text-brand"> Media Productions</span>
+              <h1 class="text-sm sm:text-lg font-extrabold tracking-tight text-white truncate">
+                SOLA <span class="text-brand">Media Productions</span>
               </h1>
-              <!-- Subtle Live Database Status Pill -->
-              <span id="dbStatusBadge" title="Persistent Database Status" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-elevated border border-line text-[10px] font-mono font-bold text-emerald-400">
-                <span id="dbStatusDot" class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-                <span id="dbStatusText">DB: SAVED &amp; SYNCED</span>
-              </span>
+              <!-- Live Cloud / Local Database Sync Pill -->
+              <button
+                type="button"
+                id="dbStatusBadge"
+                onclick="showDbStatusInfo()"
+                title="Database Sync Status"
+                class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-elevated border border-line text-[10px] font-mono font-bold text-neutral-300 transition-colors hover:border-brand/50"
+              >
+                <span id="dbStatusDot" class="w-1.5 h-1.5 rounded-full bg-brand animate-ping"></span>
+                <span id="dbStatusText">CONNECTING DB...</span>
+              </button>
             </div>
-            <p class="text-xs text-neutral-400 truncate hidden sm:block">Production Equipment Inventory &amp; Borrower Checkout</p>
+            <p class="text-xs text-neutral-400 truncate hidden sm:block">Production Equipment Inventory &amp; Multi-Device Checkout</p>
           </div>
         </div>
 
@@ -151,8 +160,20 @@
           </button>
         </nav>
 
-        <!-- Right Controls: Export JSON Backup & Borrow Cart -->
+        <!-- Right Controls: Import/Export DB & Borrow Cart -->
         <div class="flex items-center gap-2">
+          <button
+            type="button"
+            onclick="triggerImportDb()"
+            title="Import Database Backup (JSON)"
+            class="p-2.5 sm:px-3 sm:py-2 rounded-xl bg-surface hover:bg-elevated border border-line text-neutral-200 text-xs font-semibold flex items-center gap-1.5 transition-colors"
+          >
+            <svg class="w-4 h-4 text-brand shrink-0" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+            </svg>
+            <span class="hidden xl:inline">Import</span>
+          </button>
+
           <button
             type="button"
             onclick="exportDatabaseJson()"
@@ -162,7 +183,7 @@
             <svg class="w-4 h-4 text-brand shrink-0" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
             </svg>
-            <span class="hidden lg:inline">Export DB</span>
+            <span class="hidden xl:inline">Export</span>
           </button>
 
           <button
@@ -195,6 +216,21 @@
   <!-- ==================== MAIN CONTENT AREA ==================== -->
   <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-28 sm:pb-12">
 
+    <!-- Notice Banner when running without Cloud DB Config (e.g., fresh GitHub Pages deploy before pasting keys) -->
+    <div id="localOnlyBanner" class="hidden mb-5 p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/35 text-xs text-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+      <div class="flex items-start sm:items-center gap-2.5">
+        <span class="text-brand font-extrabold text-sm shrink-0">⚠</span>
+        <span>
+          <strong>Local-Only Mode:</strong> To sync transactions automatically between your phone and desktop on GitHub Pages, paste your cloud database keys into <code class="px-1.5 py-0.5 rounded bg-black/60 text-brand font-mono">CLOUD_DB_CONFIG</code> inside <code class="text-white font-mono">index.html</code>.
+        </span>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <button type="button" onclick="triggerImportDb()" class="px-3 py-1.5 rounded-lg bg-black/50 hover:bg-black border border-amber-500/40 text-amber-200 font-bold">
+          Import JSON
+        </button>
+      </div>
+    </div>
+
     <!-- Top Quick Stats Strip -->
     <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
       <div class="bg-surface border border-line rounded-2xl p-4">
@@ -225,7 +261,7 @@
         <p class="text-xs font-semibold text-neutral-400 uppercase tracking-wider">Active Checkouts</p>
         <div class="flex items-baseline justify-between mt-1">
           <span id="statActiveEvents" class="text-2xl sm:text-3xl font-extrabold text-white font-mono">0</span>
-          <button onclick="switchMainTab('transactions')" class="text-xs text-brand hover:underline font-bold">Open DB →</button>
+          <button type="button" onclick="switchMainTab('transactions')" class="text-xs text-brand hover:underline font-bold">Open DB →</button>
         </div>
       </div>
     </section>
@@ -247,7 +283,7 @@
               oninput="renderInventory()"
               class="w-full pl-11 pr-10 py-3 rounded-xl bg-void border border-line focus:border-brand focus:outline-none text-sm text-white placeholder-neutral-500 transition-colors"
             />
-            <button id="clearSearchBtn" onclick="clearSearch()" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-white p-1">
+            <button id="clearSearchBtn" type="button" onclick="clearSearch()" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-white p-1">
               ✕
             </button>
           </div>
@@ -281,7 +317,7 @@
       <!-- Inventory Results Bar -->
       <div class="flex items-center justify-between text-xs text-neutral-400 px-1">
         <span id="inventoryResultLabel">Showing 0 equipment items</span>
-        <span class="hidden sm:inline">Use <strong class="text-white">- / +</strong> to adjust owned stock or <strong class="text-brand">+ Borrow</strong> to add to cart</span>
+        <span class="hidden sm:inline">Use <strong class="text-white">− / +</strong> to adjust owned stock or <strong class="text-brand">+ Borrow</strong> to add to cart</span>
       </div>
 
       <!-- Responsive 1-to-3 Column Equipment Grid -->
@@ -292,16 +328,16 @@
 
     <!-- ==================== VIEW 2: TRANSACTIONS DATABASE ==================== -->
     <section id="transactionsSection" class="hidden space-y-5">
-      <div class="bg-surface border border-line rounded-2xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+      <div class="bg-surface border border-line rounded-2xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <!-- Filter Tabs: All, Out / Active, Returned -->
         <div class="flex items-center gap-2 overflow-x-auto no-scrollbar">
-          <button id="txFilterAll" onclick="setTransactionFilter('all')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-brand text-black transition-all whitespace-nowrap">
+          <button id="txFilterAll" type="button" onclick="setTransactionFilter('all')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-brand text-black transition-all whitespace-nowrap">
             All
           </button>
-          <button id="txFilterActive" onclick="setTransactionFilter('active')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-void text-neutral-300 border border-line hover:text-white transition-all whitespace-nowrap">
+          <button id="txFilterActive" type="button" onclick="setTransactionFilter('active')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-void text-neutral-300 border border-line hover:text-white transition-all whitespace-nowrap">
             Out / Active
           </button>
-          <button id="txFilterReturned" onclick="setTransactionFilter('returned')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-void text-neutral-300 border border-line hover:text-white transition-all whitespace-nowrap">
+          <button id="txFilterReturned" type="button" onclick="setTransactionFilter('returned')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-void text-neutral-300 border border-line hover:text-white transition-all whitespace-nowrap">
             Returned
           </button>
         </div>
@@ -312,18 +348,30 @@
             type="text"
             placeholder="Search Receipt ID, Borrower, Crew, or Gear..."
             oninput="renderTransactions()"
-            class="w-full sm:w-72 px-3.5 py-2.5 rounded-xl bg-void border border-line focus:border-brand focus:outline-none text-sm text-white placeholder-neutral-500"
+            class="w-full sm:w-64 px-3.5 py-2.5 rounded-xl bg-void border border-line focus:border-brand focus:outline-none text-sm text-white placeholder-neutral-500"
           />
-          <button
-            type="button"
-            onclick="exportDatabaseJson()"
-            class="px-3.5 py-2.5 rounded-xl bg-elevated hover:bg-neutral-800 border border-line text-xs font-bold text-brand flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
-          >
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-            </svg>
-            <span>JSON Backup</span>
-          </button>
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              onclick="triggerImportDb()"
+              class="flex-1 sm:flex-initial px-3.5 py-2.5 rounded-xl bg-elevated hover:bg-neutral-800 border border-line text-xs font-bold text-neutral-200 flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
+            >
+              <svg class="w-4 h-4 text-brand" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+              </svg>
+              <span>Import DB</span>
+            </button>
+            <button
+              type="button"
+              onclick="exportDatabaseJson()"
+              class="flex-1 sm:flex-initial px-3.5 py-2.5 rounded-xl bg-elevated hover:bg-neutral-800 border border-line text-xs font-bold text-brand flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+              </svg>
+              <span>Export DB</span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -512,7 +560,7 @@
           </div>
           <div>
             <p class="text-xs sm:text-sm font-bold text-white">Tap to capture or upload 1–5 gear photos</p>
-            <p class="text-[11px] text-neutral-400">JPG, PNG, WEBP • Compressed automatically for receipt &amp; database</p>
+            <p class="text-[11px] text-neutral-400">JPG, PNG, WEBP • Compressed automatically for cloud sync &amp; email</p>
           </div>
           <input
             id="photoEvidenceInput"
@@ -687,208 +735,150 @@
   <!-- ==================== TOAST NOTIFICATION CONTAINER ==================== -->
   <div id="toastContainer" class="fixed top-20 right-4 z-50 flex flex-col gap-2 max-w-xs sm:max-w-sm w-full pointer-events-none"></div>
 
-  <!-- ==================== FIREBASE CLOUD FIRESTORE BRIDGE (OPTIONAL AUTO-SYNC) ==================== -->
+  <!-- ==================== MAIN APPLICATION, CLOUD DATABASE & EMAILJS MODULE ==================== -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getAuth,
+      signInAnonymously,
+      signInWithCustomToken
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
     import {
       getFirestore,
       doc,
       setDoc,
       deleteDoc,
+      getDocs,
       onSnapshot,
       collection
     } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     /**
-     * Optional Firebase Cloud Firestore Sync Bridge:
-     * Automatically activates when the hosting environment injects `__firebase_config`.
-     * Uses strict paths: /artifacts/{appId}/public/data/{collectionName}
-     */
-    window.FirebaseCloudSync = {
-      enabled: false,
-      db: null,
-      user: null,
-      appId: typeof __app_id !== "undefined" ? __app_id : "gearvault-prod",
-
-      async init(onRemoteEquipmentUpdate, onRemoteTransactionsUpdate) {
-        if (typeof __firebase_config === "undefined" || !__firebase_config) {
-          return false;
-        }
-        try {
-          const firebaseConfig =
-            typeof __firebase_config === "string"
-              ? JSON.parse(__firebase_config)
-              : __firebase_config;
-
-          const app = initializeApp(firebaseConfig);
-          const auth = getAuth(app);
-          this.db = getFirestore(app);
-
-          // Authenticate first before any Firestore operations
-          if (typeof __initial_auth_token !== "undefined" && __initial_auth_token) {
-            const cred = await signInWithCustomToken(auth, __initial_auth_token);
-            this.user = cred.user;
-          } else {
-            const cred = await signInAnonymously(auth);
-            this.user = cred.user;
-          }
-
-          if (!this.user) return false;
-          this.enabled = true;
-
-          // Simple collection() queries with error callbacks (no orderBy/where)
-          const eqCol = collection(this.db, "artifacts", this.appId, "public", "data", "equipment");
-          const txCol = collection(this.db, "artifacts", this.appId, "public", "data", "transactions");
-
-          onSnapshot(
-            eqCol,
-            (snapshot) => {
-              const items = [];
-              snapshot.forEach((docSnap) => items.push(docSnap.data()));
-              onRemoteEquipmentUpdate(items);
-            },
-            (err) => console.warn("Firestore equipment listener error:", err)
-          );
-
-          onSnapshot(
-            txCol,
-            (snapshot) => {
-              const txs = [];
-              snapshot.forEach((docSnap) => txs.push(docSnap.data()));
-              onRemoteTransactionsUpdate(txs);
-            },
-            (err) => console.warn("Firestore transactions listener error:", err)
-          );
-
-          return true;
-        } catch (err) {
-          console.warn("Firebase Cloud Sync unavailable, running on IndexedDB:", err);
-          this.enabled = false;
-          return false;
-        }
-      },
-
-      async upsertEquipment(item) {
-        if (!this.enabled || !this.user || !this.db) return;
-        const ref = doc(this.db, "artifacts", this.appId, "public", "data", "equipment", item.id);
-        await setDoc(ref, item);
-      },
-
-      async removeEquipment(id) {
-        if (!this.enabled || !this.user || !this.db) return;
-        const ref = doc(this.db, "artifacts", this.appId, "public", "data", "equipment", id);
-        await deleteDoc(ref);
-      },
-
-      async upsertTransaction(tx) {
-        if (!this.enabled || !this.user || !this.db) return;
-        const ref = doc(this.db, "artifacts", this.appId, "public", "data", "transactions", tx.receiptId);
-        // Guard against Firestore 1MB document limit when 5 photos are attached
-        const serializedSize = JSON.stringify(tx).length;
-        if (serializedSize > 900000) {
-          const compactTx = {
-            ...tx,
-            photos: tx.photos.map((p) => ({
-              name: p.name,
-              dataUrl: p.emailThumbUrl || p.dataUrl,
-            })),
-          };
-          await setDoc(ref, compactTx);
-        } else {
-          await setDoc(ref, tx);
-        }
-      },
-    };
-  </script>
-
-  <!-- ==================== MAIN APPLICATION & DATABASE SCRIPT ==================== -->
-  <script>
-    /**
      * ============================================================================
-     * EMAILJS CONFIGURATION (EDIT CREDENTIALS HERE IN CODE ONLY)
+     * 1. EMAILJS CONFIGURATION (EDIT CREDENTIALS HERE IN CODE ONLY)
      * ============================================================================
-     * Replace the placeholder values below with your EmailJS account credentials:
-     *   - PUBLIC_KEY  : Found in EmailJS Dashboard -> Account -> General
-     *   - SERVICE_ID  : Found in EmailJS Dashboard -> Email Services
-     *   - TEMPLATE_ID : Found in EmailJS Dashboard -> Email Templates
+     * Paste your EmailJS credentials below so receipts email directly to borrowers.
      *
-     * TEMPLATE PARAMETERS PASSED AUTOMATICALLY TO YOUR EMAILJS TEMPLATE:
-     *   - {{to_email}}         : Borrower's email address (set "To Email" in EmailJS to {{to_email}})
+     * TEMPLATE PARAMETERS PASSED TO YOUR EMAILJS TEMPLATE:
+     *   - {{to_email}}         : Borrower's email address (set "To Email" to {{to_email}})
      *   - {{borrower_email}}   : Borrower's email address
      *   - {{reply_to}}         : Borrower's email address
      *   - {{borrower_name}}    : Borrower's full name
-     *   - {{receipt_id}}       : Unique transaction receipt ID (e.g., GV-20261126-4821)
+     *   - {{receipt_id}}       : Unique transaction receipt ID (e.g., SOLA-20261204-4821)
      *   - {{checkout_date}}    : Timestamp when equipment was checked out
      *   - {{event_start}}      : Formatted Event Start Date & Time
      *   - {{event_end}}        : Formatted Event End Date & Time
      *   - {{crew_members}}     : Formatted list of crew/members and assigned gear
      *   - {{equipment_list}}   : Plain-text itemized list of borrowed gear & quantities
-     *   - {{{equipment_html}}} : Clean HTML table rows (<tr>...</tr>) for HTML email templates
+     *   - {{{equipment_html}}} : HTML table rows (<tr>...</tr>) for HTML email templates
      *   - {{total_items}}      : Total unit count borrowed
      *   - {{photo_count}}      : Number of attached evidence photos (1-5)
-     *   - {{photo_1}} .. {{photo_5}} : Compressed base64 data URLs of the evidence photos
+     *   - {{photo_1}}..{{photo_5}} : Compressed base64 image data URLs
      * ============================================================================
      */
     const EMAILJS_CONFIG = {
-      PUBLIC_KEY: 'YqO0eiY74z2d7PgG2',
-      SERVICE_ID: 'service_rjx555q',
-      TEMPLATE_ID: 'template_bihdsvc',
+      PUBLIC_KEY: 'YOUR_EMAILJS_PUBLIC_KEY',
+      SERVICE_ID: 'YOUR_EMAILJS_SERVICE_ID',
+      TEMPLATE_ID: 'YOUR_EMAILJS_TEMPLATE_ID',
+    };
+
+    /**
+     * ============================================================================
+     * 2. CROSS-DEVICE CLOUD DATABASE CONFIGURATION (FOR GITHUB PAGES DEPLOYMENT)
+     * ============================================================================
+     * When running on GitHub Pages, paste your Firebase Web App config below so
+     * every phone, tablet, and desktop shares ONE live real-time database.
+     * (When running in Canvas Preview, cloud sync connects automatically!)
+     * ============================================================================
+     */
+    const firebaseConfig = {
+      apiKey: "AIzaSyBOq0rz4CdfW7GOrr49k4L9b3hlspZZpgo",
+      authDomain: "solainventory.firebaseapp.com",
+      projectId: "solainventory",
+      storageBucket: "solainventory.firebasestorage.app",
+      messagingSenderId: "879297012449",
+      appId: "1:879297012449:web:de8753dc9c048e80c64da0",
+      measurementId: "G-7L72R93X5M"
     };
 
     // ==================== PRELOADED 29-ITEM PRODUCTION MASTERLIST ====================
     const DEFAULT_MASTERLIST = [
-      { id: 'eq_01', category: 'Camera', name: 'Canon M50 MII', totalQty: 1, availableQty: 1 },
-      { id: 'eq_02', category: 'Laptop', name: 'ASUS TUF F15', totalQty: 1, availableQty: 1 },
-      { id: 'eq_03', category: 'Lens', name: 'Canon Kit Lens 15-45mm', totalQty: 1, availableQty: 1 },
-      { id: 'eq_04', category: 'Lens', name: 'Canon 50mm f1.8', totalQty: 1, availableQty: 1 },
-      { id: 'eq_05', category: 'Lens Adapter', name: 'Viltrox EF-M 0.71x', totalQty: 1, availableQty: 1 },
-      { id: 'eq_06', category: 'Flash', name: 'Godox 520 II', totalQty: 1, availableQty: 1 },
-      { id: 'eq_07', category: 'Gimbal', name: 'DJI RS4 Mini', totalQty: 1, availableQty: 1 },
-      { id: 'eq_08', category: 'Video Transmitter', name: '200m Lemorele Wireless Transmitter', totalQty: 1, availableQty: 1 },
-      { id: 'eq_09', category: 'Mobile Gimbal', name: 'TNW Mobile Gimbal with arm', totalQty: 1, availableQty: 1 },
-      { id: 'eq_10', category: 'Wireless Microphone', name: 'DJI Mic Mini 2', totalQty: 1, availableQty: 1 },
-      { id: 'eq_11', category: 'Battery', name: 'Canon LP-E12', totalQty: 3, availableQty: 3 },
-      { id: 'eq_12', category: 'Battery', name: 'Energizer 2000mAh Rechargable', totalQty: 1, availableQty: 1 },
-      { id: 'eq_13', category: 'Charger', name: 'Canon Battery Charger', totalQty: 2, availableQty: 2 },
-      { id: 'eq_14', category: 'Battery', name: 'NP750', totalQty: 2, availableQty: 2 },
-      { id: 'eq_15', category: 'Charger', name: 'NP750 Charger', totalQty: 1, availableQty: 1 },
-      { id: 'eq_16', category: 'Memory Card', name: '32GB San Disk', totalQty: 1, availableQty: 1 },
-      { id: 'eq_17', category: 'Camera Strap', name: 'Camera Strap', totalQty: 1, availableQty: 1 },
-      { id: 'eq_18', category: 'Camera', name: 'Fujifilm X-A3 (Orion)', totalQty: 1, availableQty: 1 },
-      { id: 'eq_19', category: 'Drone', name: 'DJI Neo 2 (Orion)', totalQty: 1, availableQty: 1 },
-      { id: 'eq_20', category: 'Light', name: 'Photix Continous Light (Journ)', totalQty: 1, availableQty: 1 },
-      { id: 'eq_21', category: 'Reader', name: 'SD Card Reader', totalQty: 1, availableQty: 1 },
-      { id: 'eq_22', category: 'Cable', name: 'HDMI to Type C', totalQty: 1, availableQty: 1 },
-      { id: 'eq_23', category: 'Cable', name: 'Vention HDMI Cable', totalQty: 2, availableQty: 2 },
-      { id: 'eq_24', category: 'Audio', name: 'Essager Ground Control', totalQty: 1, availableQty: 1 },
-      { id: 'eq_25', category: 'Video', name: 'Video Capture Card', totalQty: 2, availableQty: 2 },
-      { id: 'eq_26', category: 'Audio', name: 'Vention USB Sound Card', totalQty: 1, availableQty: 1 },
-      { id: 'eq_27', category: 'Cable', name: '15m Ethernet Cable', totalQty: 1, availableQty: 1 },
-      { id: 'eq_28', category: 'Cable', name: '5m Ethernet Cable', totalQty: 1, availableQty: 1 },
-      { id: 'eq_29', category: 'Reader', name: 'OTG Reader (Judea)', totalQty: 1, availableQty: 1 },
+      { id: 'eq_01', category: 'Camera', name: 'Canon M50 MII', totalQty: 1, availableQty: 1, sortOrder: 0 },
+      { id: 'eq_02', category: 'Laptop', name: 'ASUS TUF F15', totalQty: 1, availableQty: 1, sortOrder: 1 },
+      { id: 'eq_03', category: 'Lens', name: 'Canon Kit Lens 15-45mm', totalQty: 1, availableQty: 1, sortOrder: 2 },
+      { id: 'eq_04', category: 'Lens', name: 'Canon 50mm f1.8', totalQty: 1, availableQty: 1, sortOrder: 3 },
+      { id: 'eq_05', category: 'Lens Adapter', name: 'Viltrox EF-M 0.71x', totalQty: 1, availableQty: 1, sortOrder: 4 },
+      { id: 'eq_06', category: 'Flash', name: 'Godox 520 II', totalQty: 1, availableQty: 1, sortOrder: 5 },
+      { id: 'eq_07', category: 'Gimbal', name: 'DJI RS4 Mini', totalQty: 1, availableQty: 1, sortOrder: 6 },
+      { id: 'eq_08', category: 'Video Transmitter', name: '200m Lemorele Wireless Transmitter', totalQty: 1, availableQty: 1, sortOrder: 7 },
+      { id: 'eq_09', category: 'Mobile Gimbal', name: 'TNW Mobile Gimbal with arm', totalQty: 1, availableQty: 1, sortOrder: 8 },
+      { id: 'eq_10', category: 'Wireless Microphone', name: 'DJI Mic Mini 2', totalQty: 1, availableQty: 1, sortOrder: 9 },
+      { id: 'eq_11', category: 'Battery', name: 'Canon LP-E12', totalQty: 3, availableQty: 3, sortOrder: 10 },
+      { id: 'eq_12', category: 'Battery', name: 'Energizer 2000mAh Rechargable', totalQty: 1, availableQty: 1, sortOrder: 11 },
+      { id: 'eq_13', category: 'Charger', name: 'Canon Battery Charger', totalQty: 2, availableQty: 2, sortOrder: 12 },
+      { id: 'eq_14', category: 'Battery', name: 'NP750', totalQty: 2, availableQty: 2, sortOrder: 13 },
+      { id: 'eq_15', category: 'Charger', name: 'NP750 Charger', totalQty: 1, availableQty: 1, sortOrder: 14 },
+      { id: 'eq_16', category: 'Memory Card', name: '32GB San Disk', totalQty: 1, availableQty: 1, sortOrder: 15 },
+      { id: 'eq_17', category: 'Camera Strap', name: 'Camera Strap', totalQty: 1, availableQty: 1, sortOrder: 16 },
+      { id: 'eq_18', category: 'Camera', name: 'Fujifilm X-A3 (Orion)', totalQty: 1, availableQty: 1, sortOrder: 17 },
+      { id: 'eq_19', category: 'Drone', name: 'DJI Neo 2 (Orion)', totalQty: 1, availableQty: 1, sortOrder: 18 },
+      { id: 'eq_20', category: 'Light', name: 'Photix Continous Light (Journ)', totalQty: 1, availableQty: 1, sortOrder: 19 },
+      { id: 'eq_21', category: 'Reader', name: 'SD Card Reader', totalQty: 1, availableQty: 1, sortOrder: 20 },
+      { id: 'eq_22', category: 'Cable', name: 'HDMI to Type C', totalQty: 1, availableQty: 1, sortOrder: 21 },
+      { id: 'eq_23', category: 'Cable', name: 'Vention HDMI Cable', totalQty: 2, availableQty: 2, sortOrder: 22 },
+      { id: 'eq_24', category: 'Audio', name: 'Essager Ground Control', totalQty: 1, availableQty: 1, sortOrder: 23 },
+      { id: 'eq_25', category: 'Video', name: 'Video Capture Card', totalQty: 2, availableQty: 2, sortOrder: 24 },
+      { id: 'eq_26', category: 'Audio', name: 'Vention USB Sound Card', totalQty: 1, availableQty: 1, sortOrder: 25 },
+      { id: 'eq_27', category: 'Cable', name: '15m Ethernet Cable', totalQty: 1, availableQty: 1, sortOrder: 26 },
+      { id: 'eq_28', category: 'Cable', name: '5m Ethernet Cable', totalQty: 1, availableQty: 1, sortOrder: 27 },
+      { id: 'eq_29', category: 'Reader', name: 'OTG Reader (Judea)', totalQty: 1, availableQty: 1, sortOrder: 28 },
     ];
 
     /**
      * ============================================================================
-     * PERSISTENT DATABASE LAYER (GearVaultDB: IndexedDB + Cloud Firestore Sync)
+     * REAL-TIME CROSS-DEVICE DATABASE ENGINE (Firestore Primary + IndexedDB Mirror)
      * ============================================================================
-     * Uses IndexedDB (`GearVaultDatabase` with `equipment` & `transactions` stores)
-     * so full photo evidence and stock counts persist reliably without size limits,
-     * and automatically syncs with Firebase Firestore when available.
+     * - Strictly follows path convention: /artifacts/{appId}/public/data/{collection}
+     * - Authenticates FIRST (Custom Token priority, then Anonymous fallback)
+     * - Simple collection() queries only; sorting & filtering happen in memory
+     * - Automatically falls back to IndexedDB offline storage if CLOUD_DB_CONFIG
+     *   still has placeholder values on a static host.
      */
-    const GearVaultDB = {
-      DB_NAME: 'GearVaultDatabase',
-      DB_VERSION: 1,
+    const SolaDB = {
+      IDB_NAME: 'SolaMediaProductionsDB',
+      IDB_VERSION: 1,
       idb: null,
-      cloudActive: false,
+      db: null,
+      user: null,
+      cloudConnected: false,
+      appId: typeof __app_id !== 'undefined' ? __app_id : 'sola-media-productions',
+
+      resolveFirebaseConfig() {
+        // 1. Check runtime-injected environment config first
+        if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+          try {
+            return typeof __firebase_config === 'string'
+              ? JSON.parse(__firebase_config)
+              : __firebase_config;
+          } catch (e) {
+            console.warn('Could not parse environment cloud config:', e);
+          }
+        }
+        // 2. Otherwise check user-provided CLOUD_DB_CONFIG in code
+        const isConfigured =
+          CLOUD_DB_CONFIG.apiKey &&
+          CLOUD_DB_CONFIG.apiKey !== 'YOUR_FIREBASE_API_KEY' &&
+          CLOUD_DB_CONFIG.projectId &&
+          CLOUD_DB_CONFIG.projectId !== 'YOUR_PROJECT_ID';
+        return isConfigured ? CLOUD_DB_CONFIG : null;
+      },
 
       openIndexedDB() {
         return new Promise((resolve, reject) => {
-          const request = indexedDB.open(this.DB_NAME, this.DB_VERSION);
-
-          request.onupgradeneeded = (event) => {
-            const db = event.target.result;
+          if (typeof indexedDB === 'undefined') return resolve(null);
+          const req = indexedDB.open(this.IDB_NAME, this.IDB_VERSION);
+          req.onupgradeneeded = (e) => {
+            const db = e.target.result;
             if (!db.objectStoreNames.contains('equipment')) {
               db.createObjectStore('equipment', { keyPath: 'id' });
             }
@@ -896,136 +886,239 @@
               db.createObjectStore('transactions', { keyPath: 'receiptId' });
             }
           };
-
-          request.onsuccess = (event) => {
-            this.idb = event.target.result;
+          req.onsuccess = (e) => {
+            this.idb = e.target.result;
             resolve(this.idb);
           };
-
-          request.onerror = (event) => {
-            reject(event.target.error);
-          };
+          req.onerror = (e) => reject(e.target.error);
         });
       },
 
-      getAllFromStore(storeName) {
-        return new Promise((resolve, reject) => {
+      idbGetAll(storeName) {
+        return new Promise((resolve) => {
           if (!this.idb) return resolve([]);
-          const tx = this.idb.transaction(storeName, 'readonly');
-          const store = tx.objectStore(storeName);
-          const req = store.getAll();
-          req.onsuccess = () => resolve(req.result || []);
-          req.onerror = () => reject(req.error);
+          try {
+            const tx = this.idb.transaction(storeName, 'readonly');
+            const req = tx.objectStore(storeName).getAll();
+            req.onsuccess = () => resolve(req.result || []);
+            req.onerror = () => resolve([]);
+          } catch {
+            resolve([]);
+          }
         });
       },
 
-      putInStore(storeName, record) {
-        return new Promise((resolve, reject) => {
+      idbPut(storeName, record) {
+        return new Promise((resolve) => {
           if (!this.idb) return resolve();
-          const tx = this.idb.transaction(storeName, 'readwrite');
-          const store = tx.objectStore(storeName);
-          const req = store.put(record);
-          req.onsuccess = () => resolve();
-          req.onerror = () => reject(req.error);
+          try {
+            const tx = this.idb.transaction(storeName, 'readwrite');
+            tx.objectStore(storeName).put(record);
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => resolve();
+          } catch {
+            resolve();
+          }
         });
       },
 
-      deleteFromStore(storeName, key) {
-        return new Promise((resolve, reject) => {
+      idbDelete(storeName, key) {
+        return new Promise((resolve) => {
           if (!this.idb) return resolve();
-          const tx = this.idb.transaction(storeName, 'readwrite');
-          const store = tx.objectStore(storeName);
-          const req = store.delete(key);
-          req.onsuccess = () => resolve();
-          req.onerror = () => reject(req.error);
+          try {
+            const tx = this.idb.transaction(storeName, 'readwrite');
+            tx.objectStore(storeName).delete(key);
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => resolve();
+          } catch {
+            resolve();
+          }
         });
       },
 
-      async init(onRemoteEq, onRemoteTx) {
-        updateDbStatusBadge('syncing');
-        await this.openIndexedDB();
+      idbReplaceStore(storeName, records) {
+        return new Promise((resolve) => {
+          if (!this.idb) return resolve();
+          try {
+            const tx = this.idb.transaction(storeName, 'readwrite');
+            const store = tx.objectStore(storeName);
+            store.clear();
+            for (const rec of records) {
+              store.put(rec);
+            }
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => resolve();
+          } catch {
+            resolve();
+          }
+        });
+      },
 
-        let equipment = await this.getAllFromStore('equipment');
-        let transactions = await this.getAllFromStore('transactions');
+      async init(onEquipmentSync, onTransactionsSync) {
+        updateDbStatusBadge('connecting');
 
-        // Seed exact 29-item masterlist on first run if empty
-        if (equipment.length === 0) {
-          equipment = DEFAULT_MASTERLIST.map((item, idx) => ({ ...item, sortOrder: idx }));
-          for (const item of equipment) {
-            await this.putInStore('equipment', item);
+        // Initialize offline IndexedDB cache first for fast startup
+        try {
+          await this.openIndexedDB();
+        } catch (err) {
+          console.warn('IndexedDB unavailable:', err);
+        }
+
+        let localEquipment = await this.idbGetAll('equipment');
+        let localTransactions = await this.idbGetAll('transactions');
+
+        const config = this.resolveFirebaseConfig();
+        if (config) {
+          try {
+            const app = initializeApp(config);
+            const auth = getAuth(app);
+            this.db = getFirestore(app);
+
+            // RULE 3: Authenticate FIRST before any Firestore query or write
+            if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+              const cred = await signInWithCustomToken(auth, __initial_auth_token);
+              this.user = cred.user;
+            } else {
+              const cred = await signInAnonymously(auth);
+              this.user = cred.user;
+            }
+
+            if (this.user) {
+              this.cloudConnected = true;
+
+              // RULE 1 & RULE 2: Strict path & simple collection() query
+              const eqCol = collection(this.db, 'artifacts', this.appId, 'public', 'data', 'equipment');
+              const txCol = collection(this.db, 'artifacts', this.appId, 'public', 'data', 'transactions');
+
+              // Check if cloud masterlist is empty; seed 29 default items once
+              const initialEqSnap = await getDocs(eqCol);
+              if (initialEqSnap.empty) {
+                const seedSource = localEquipment.length > 0 ? localEquipment : DEFAULT_MASTERLIST;
+                await Promise.all(
+                  seedSource.map((item) =>
+                    setDoc(doc(this.db, 'artifacts', this.appId, 'public', 'data', 'equipment', item.id), item)
+                  )
+                );
+              }
+
+              // Real-time listener for Equipment Masterlist across all devices
+              onSnapshot(
+                eqCol,
+                async (snapshot) => {
+                  const items = [];
+                  snapshot.forEach((docSnap) => items.push(docSnap.data()));
+                  items.sort((a, b) => (a.sortOrder ?? -1) - (b.sortOrder ?? -1));
+                  await this.idbReplaceStore('equipment', items);
+                  onEquipmentSync(items);
+                },
+                (err) => {
+                  console.error('Cloud equipment listener error:', err);
+                  updateDbStatusBadge('error');
+                  showToast('Cloud DB permission or network error. Check database rules.', 'error');
+                }
+              );
+
+              // Real-time listener for Transactions across all devices
+              onSnapshot(
+                txCol,
+                async (snapshot) => {
+                  const txs = [];
+                  snapshot.forEach((docSnap) => txs.push(docSnap.data()));
+                  txs.sort((a, b) => new Date(b.checkoutDate) - new Date(a.checkoutDate));
+                  await this.idbReplaceStore('transactions', txs);
+                  onTransactionsSync(txs);
+                },
+                (err) => {
+                  console.error('Cloud transactions listener error:', err);
+                  updateDbStatusBadge('error');
+                }
+              );
+
+              updateDbStatusBadge('cloud');
+              document.getElementById('localOnlyBanner').classList.add('hidden');
+
+              // Return immediate cached/default view while first snapshot streams in
+              const initialEq = localEquipment.length > 0 ? localEquipment : DEFAULT_MASTERLIST.map((i) => ({ ...i }));
+              initialEq.sort((a, b) => (a.sortOrder ?? -1) - (b.sortOrder ?? -1));
+              localTransactions.sort((a, b) => new Date(b.checkoutDate) - new Date(a.checkoutDate));
+              return { equipment: initialEq, transactions: localTransactions };
+            }
+          } catch (err) {
+            console.error('Cloud database connection failed:', err);
+            this.cloudConnected = false;
+            showToast('Cloud DB failed to connect. Running in local device mode.', 'error');
           }
         }
 
-        // Sort equipment cleanly by original order (newest custom additions first)
-        equipment.sort((a, b) => (a.sortOrder ?? -1) - (b.sortOrder ?? -1));
-        // Sort transactions newest first
-        transactions.sort((a, b) => new Date(b.checkoutDate) - new Date(a.checkoutDate));
-
-        // Attempt optional Cloud Firestore sync if environment config exists
-        if (window.FirebaseCloudSync) {
-          this.cloudActive = await window.FirebaseCloudSync.init(
-            async (remoteEq) => {
-              if (remoteEq.length > 0) {
-                for (const item of remoteEq) {
-                  await this.putInStore('equipment', item);
-                }
-                remoteEq.sort((a, b) => (a.sortOrder ?? -1) - (b.sortOrder ?? -1));
-                onRemoteEq(remoteEq);
-              } else {
-                // Push initial local seed to cloud
-                for (const item of equipment) {
-                  await window.FirebaseCloudSync.upsertEquipment(item);
-                }
-              }
-            },
-            async (remoteTx) => {
-              if (remoteTx.length > 0) {
-                for (const tx of remoteTx) {
-                  await this.putInStore('transactions', tx);
-                }
-                remoteTx.sort((a, b) => new Date(b.checkoutDate) - new Date(a.checkoutDate));
-                onRemoteTx(remoteTx);
-              }
-            }
-          );
+        // Local IndexedDB Fallback (when CLOUD_DB_CONFIG is not yet configured on GitHub Pages)
+        if (localEquipment.length === 0) {
+          localEquipment = DEFAULT_MASTERLIST.map((item) => ({ ...item }));
+          for (const item of localEquipment) {
+            await this.idbPut('equipment', item);
+          }
         }
 
-        updateDbStatusBadge('synced');
-        return { equipment, transactions };
+        localEquipment.sort((a, b) => (a.sortOrder ?? -1) - (b.sortOrder ?? -1));
+        localTransactions.sort((a, b) => new Date(b.checkoutDate) - new Date(a.checkoutDate));
+
+        updateDbStatusBadge('local');
+        document.getElementById('localOnlyBanner').classList.remove('hidden');
+        return { equipment: localEquipment, transactions: localTransactions };
       },
 
       async saveEquipmentItem(item) {
-        updateDbStatusBadge('syncing');
-        await this.putInStore('equipment', item);
-        if (this.cloudActive && window.FirebaseCloudSync) {
-          await window.FirebaseCloudSync.upsertEquipment(item);
+        updateDbStatusBadge('saving');
+        await this.idbPut('equipment', item);
+        if (this.cloudConnected && this.user && this.db) {
+          const ref = doc(this.db, 'artifacts', this.appId, 'public', 'data', 'equipment', item.id);
+          await setDoc(ref, item);
+          updateDbStatusBadge('cloud');
+        } else {
+          updateDbStatusBadge('local');
         }
-        updateDbStatusBadge('synced');
       },
 
       async deleteEquipmentItem(id) {
-        updateDbStatusBadge('syncing');
-        await this.deleteFromStore('equipment', id);
-        if (this.cloudActive && window.FirebaseCloudSync) {
-          await window.FirebaseCloudSync.removeEquipment(id);
+        updateDbStatusBadge('saving');
+        await this.idbDelete('equipment', id);
+        if (this.cloudConnected && this.user && this.db) {
+          const ref = doc(this.db, 'artifacts', this.appId, 'public', 'data', 'equipment', id);
+          await deleteDoc(ref);
+          updateDbStatusBadge('cloud');
+        } else {
+          updateDbStatusBadge('local');
         }
-        updateDbStatusBadge('synced');
       },
 
       async saveTransactionRecord(tx) {
-        updateDbStatusBadge('syncing');
-        await this.putInStore('transactions', tx);
-        if (this.cloudActive && window.FirebaseCloudSync) {
-          await window.FirebaseCloudSync.upsertTransaction(tx);
+        updateDbStatusBadge('saving');
+        await this.idbPut('transactions', tx);
+        if (this.cloudConnected && this.user && this.db) {
+          const ref = doc(this.db, 'artifacts', this.appId, 'public', 'data', 'transactions', tx.receiptId);
+          // Enforce safe Firestore 1MB document ceiling for up to 5 photos
+          let payloadToSave = tx;
+          if (JSON.stringify(tx).length > 850000) {
+            payloadToSave = {
+              ...tx,
+              photos: tx.photos.map((p) => ({
+                name: p.name,
+                dataUrl: p.emailThumbUrl || p.dataUrl,
+                emailThumbUrl: p.emailThumbUrl || p.dataUrl,
+              })),
+            };
+          }
+          await setDoc(ref, payloadToSave);
+          updateDbStatusBadge('cloud');
+        } else {
+          updateDbStatusBadge('local');
         }
-        updateDbStatusBadge('synced');
       },
     };
 
     // ==================== APPLICATION STATE ====================
-    let state = {
+    const state = {
       inventory: [],
-      cart: [], // In-memory active borrow cart: [{ equipmentId, qty }]
+      cart: [], // Active borrow cart: [{ equipmentId, qty }]
       transactions: [],
       selectedCategory: 'All',
       activeMainTab: 'masterlist',
@@ -1037,31 +1130,38 @@
     };
 
     // ==================== STARTUP ====================
-    window.addEventListener('DOMContentLoaded', async () => {
+    async function bootstrapApp() {
       try {
-        const loaded = await GearVaultDB.init(
-          (remoteEquipment) => {
-            state.inventory = remoteEquipment;
+        const loaded = await SolaDB.init(
+          (syncedEquipment) => {
+            state.inventory = syncedEquipment;
             reconcileCartWithStock();
-            renderAll();
+            renderStats();
+            renderCategoryPills();
+            renderInventory();
+            renderCart();
           },
-          (remoteTransactions) => {
-            state.transactions = remoteTransactions;
+          (syncedTransactions) => {
+            state.transactions = syncedTransactions;
             renderStats();
             renderTransactions();
+            // Refresh open receipt modal if status updated from another device
+            if (state.activeReceiptId && !document.getElementById('receiptModal').classList.contains('hidden')) {
+              openReceiptModal(state.activeReceiptId);
+            }
           }
         );
 
         state.inventory = loaded.equipment;
         state.transactions = loaded.transactions;
       } catch (err) {
-        console.error('Database initialization error:', err);
-        state.inventory = DEFAULT_MASTERLIST.map((item, idx) => ({ ...item, sortOrder: idx }));
+        console.error('Initialization error:', err);
+        state.inventory = DEFAULT_MASTERLIST.map((item) => ({ ...item }));
         updateDbStatusBadge('error');
       }
 
       renderAll();
-    });
+    }
 
     function renderAll() {
       renderStats();
@@ -1083,27 +1183,36 @@
         .filter(Boolean);
     }
 
-    function updateDbStatusBadge(status) {
+    function updateDbStatusBadge(mode) {
       const dot = document.getElementById('dbStatusDot');
       const text = document.getElementById('dbStatusText');
       const badge = document.getElementById('dbStatusBadge');
       if (!dot || !text || !badge) return;
 
-      if (status === 'syncing') {
+      if (mode === 'connecting' || mode === 'saving') {
         dot.className = 'w-1.5 h-1.5 rounded-full bg-brand animate-ping';
-        text.textContent = 'DB: SAVING...';
+        text.textContent = mode === 'connecting' ? 'CONNECTING DB...' : 'SYNCING...';
         badge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-elevated border border-brand/40 text-[10px] font-mono font-bold text-brand';
-      } else if (status === 'error') {
-        dot.className = 'w-1.5 h-1.5 rounded-full bg-red-500';
-        text.textContent = 'DB: MEMORY MODE';
-        badge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-elevated border border-red-500/40 text-[10px] font-mono font-bold text-red-400';
+      } else if (mode === 'cloud') {
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse';
+        text.textContent = 'DB: CLOUD SYNCED';
+        badge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-elevated border border-emerald-500/40 text-[10px] font-mono font-bold text-emerald-400';
+      } else if (mode === 'local') {
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-400';
+        text.textContent = 'DB: LOCAL ONLY';
+        badge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-elevated border border-amber-500/40 text-[10px] font-mono font-bold text-amber-300';
       } else {
-        dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400';
-        text.textContent = 'DB: SAVED & SYNCED';
-        badge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-elevated border border-line text-[10px] font-mono font-bold text-emerald-400';
-        badge.title = GearVaultDB.cloudActive
-          ? 'Synced to Cloud Database & IndexedDB'
-          : 'Saved locally in GearVaultDatabase (IndexedDB)';
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-red-500';
+        text.textContent = 'DB: SYNC ERROR';
+        badge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-elevated border border-red-500/40 text-[10px] font-mono font-bold text-red-400';
+      }
+    }
+
+    function showDbStatusInfo() {
+      if (SolaDB.cloudConnected) {
+        showToast('Live Cloud Sync is active! All phones & desktops stay synced automatically.', 'success');
+      } else {
+        showToast('Local device storage only. Add your CLOUD_DB_CONFIG keys in index.html to sync across devices.', 'info');
       }
     }
 
@@ -1141,9 +1250,9 @@
     }
 
     function renderStats() {
-      const totalUnits = state.inventory.reduce((acc, item) => acc + item.totalQty, 0);
-      const availableUnits = state.inventory.reduce((acc, item) => acc + item.availableQty, 0);
-      const borrowedUnits = totalUnits - availableUnits;
+      const totalUnits = state.inventory.reduce((acc, item) => acc + (Number(item.totalQty) || 0), 0);
+      const availableUnits = state.inventory.reduce((acc, item) => acc + (Number(item.availableQty) || 0), 0);
+      const borrowedUnits = Math.max(0, totalUnits - availableUnits);
       const activeEvents = state.transactions.filter((t) => t.status === 'active').length;
 
       document.getElementById('statTotalUnits').textContent = totalUnits;
@@ -1167,7 +1276,7 @@
 
     // ==================== MASTERLIST RENDERING & STOCK MANAGEMENT ====================
     function getUniqueCategories() {
-      const cats = new Set(state.inventory.map((i) => i.category.trim()).filter(Boolean));
+      const cats = new Set(state.inventory.map((i) => (i.category || '').trim()).filter(Boolean));
       return ['All', ...Array.from(cats)];
     }
 
@@ -1190,7 +1299,7 @@
           return `
             <button
               type="button"
-              onclick="selectCategory('${escapeHtml(cat)}')"
+              onclick="selectCategory('${escapeJsAttr(cat)}')"
               class="px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all flex items-center gap-1.5 shrink-0 ${
                 isActive
                   ? 'bg-brand text-black shadow-sm'
@@ -1290,7 +1399,7 @@
                     <div class="inline-flex items-center bg-void border border-line rounded-lg p-0.5" title="Adjust total owned stock quantity">
                       <button
                         type="button"
-                        onclick="adjustItemStock('${item.id}', -1)"
+                        onclick="adjustItemStock('${escapeJsAttr(item.id)}', -1)"
                         ${item.totalQty <= Math.max(1, borrowedOutCount) ? 'disabled' : ''}
                         class="w-6 h-6 rounded-md hover:bg-elevated text-neutral-300 hover:text-white font-bold text-xs flex items-center justify-center disabled:opacity-30 disabled:pointer-events-none"
                         title="Decrease total owned stock"
@@ -1298,7 +1407,7 @@
                       <span class="px-1.5 text-[10px] font-mono text-neutral-400 select-none">QTY</span>
                       <button
                         type="button"
-                        onclick="adjustItemStock('${item.id}', 1)"
+                        onclick="adjustItemStock('${escapeJsAttr(item.id)}', 1)"
                         class="w-6 h-6 rounded-md hover:bg-elevated text-neutral-300 hover:text-brand font-bold text-xs flex items-center justify-center"
                         title="Increase total owned stock"
                       >+</button>
@@ -1306,7 +1415,7 @@
 
                     <button
                       type="button"
-                      onclick="promptDeleteEquipment('${item.id}')"
+                      onclick="promptDeleteEquipment('${escapeJsAttr(item.id)}')"
                       title="Delete equipment item"
                       class="p-1.5 rounded-lg text-neutral-400 hover:text-red-400 hover:bg-elevated transition-colors"
                     >
@@ -1338,7 +1447,7 @@
 
                 <button
                   type="button"
-                  onclick="addToCart('${item.id}')"
+                  onclick="addToCart('${escapeJsAttr(item.id)}')"
                   ${isOut || isMaxedInCart ? 'disabled' : ''}
                   class="px-3.5 py-2.5 rounded-xl text-xs font-extrabold flex items-center gap-1.5 transition-all ${
                     isOut
@@ -1353,7 +1462,7 @@
                       ? '<span>Out of Stock</span>'
                       : isMaxedInCart
                       ? '<span>Max in Cart</span>'
-                      : `<span>+ Borrow</span>`
+                      : '<span>+ Borrow</span>'
                   }
                 </button>
               </div>
@@ -1392,11 +1501,16 @@
       item.availableQty = newTotal - borrowedOut;
 
       reconcileCartWithStock();
-      await GearVaultDB.saveEquipmentItem(item);
-      renderStats();
-      renderInventory();
-      renderCart();
-      showToast(`Updated "${item.name}" stock to ${item.totalQty}.`, 'success');
+      try {
+        await SolaDB.saveEquipmentItem(item);
+        renderStats();
+        renderInventory();
+        renderCart();
+        showToast(`Updated "${item.name}" stock to ${item.totalQty}.`, 'success');
+      } catch (err) {
+        console.error('Stock update error:', err);
+        showToast('Could not save stock update to database.', 'error');
+      }
     }
 
     // ==================== ADD & DELETE EQUIPMENT ====================
@@ -1445,14 +1559,18 @@
         sortOrder: minSortOrder - 1,
       };
 
-      state.inventory.unshift(newItem);
-      await GearVaultDB.saveEquipmentItem(newItem);
-
-      closeAddEquipmentModal();
-      renderStats();
-      renderCategoryPills();
-      renderInventory();
-      showToast(`Added "${name}" (${qty}) to database.`, 'success');
+      try {
+        state.inventory.unshift(newItem);
+        await SolaDB.saveEquipmentItem(newItem);
+        closeAddEquipmentModal();
+        renderStats();
+        renderCategoryPills();
+        renderInventory();
+        showToast(`Added "${name}" (${qty}) to database.`, 'success');
+      } catch (err) {
+        console.error('Add equipment error:', err);
+        showToast('Could not save new item to database.', 'error');
+      }
     }
 
     function promptDeleteEquipment(equipmentId) {
@@ -1469,14 +1587,19 @@
         'Delete Equipment',
         `Remove "${item.name}" (${item.category}) from the database?`,
         async () => {
-          state.inventory = state.inventory.filter((i) => i.id !== equipmentId);
-          state.cart = state.cart.filter((c) => c.equipmentId !== equipmentId);
-          await GearVaultDB.deleteEquipmentItem(equipmentId);
-          renderStats();
-          renderCategoryPills();
-          renderInventory();
-          renderCart();
-          showToast(`Deleted "${item.name}".`, 'info');
+          try {
+            state.inventory = state.inventory.filter((i) => i.id !== equipmentId);
+            state.cart = state.cart.filter((c) => c.equipmentId !== equipmentId);
+            await SolaDB.deleteEquipmentItem(equipmentId);
+            renderStats();
+            renderCategoryPills();
+            renderInventory();
+            renderCart();
+            showToast(`Deleted "${item.name}".`, 'info');
+          } catch (err) {
+            console.error('Delete error:', err);
+            showToast('Failed to delete equipment from database.', 'error');
+          }
         }
       );
     }
@@ -1592,19 +1715,19 @@
               <div class="flex items-center gap-1.5 shrink-0">
                 <button
                   type="button"
-                  onclick="updateCartQty('${item.id}', -1)"
+                  onclick="updateCartQty('${escapeJsAttr(item.id)}', -1)"
                   class="w-8 h-8 rounded-lg bg-surface hover:bg-elevated border border-line text-white font-bold flex items-center justify-center"
                 >−</button>
                 <span class="w-7 text-center font-mono text-sm font-extrabold text-brand">${entry.qty}</span>
                 <button
                   type="button"
-                  onclick="updateCartQty('${item.id}', 1)"
+                  onclick="updateCartQty('${escapeJsAttr(item.id)}', 1)"
                   ${entry.qty >= item.availableQty ? 'disabled' : ''}
                   class="w-8 h-8 rounded-lg bg-surface hover:bg-elevated border border-line text-white font-bold flex items-center justify-center disabled:opacity-40"
                 >+</button>
                 <button
                   type="button"
-                  onclick="removeFromCart('${item.id}')"
+                  onclick="removeFromCart('${escapeJsAttr(item.id)}')"
                   title="Remove from cart"
                   class="ml-1 p-1.5 rounded-lg text-neutral-400 hover:text-red-400 hover:bg-elevated"
                 >✕</button>
@@ -1671,20 +1794,20 @@
             <input
               type="text"
               value="${escapeHtml(member.name)}"
-              oninput="updateCrewField('${member.id}', 'name', this.value)"
+              oninput="updateCrewField('${escapeJsAttr(member.id)}', 'name', this.value)"
               placeholder="Member #${idx + 1} Name (e.g. Orion)"
               class="flex-1 min-w-0 px-3 py-2.5 rounded-xl bg-void border border-line focus:border-brand focus:outline-none text-xs sm:text-sm text-white placeholder-neutral-500"
             />
             <input
               type="text"
               value="${escapeHtml(member.gearNote)}"
-              oninput="updateCrewField('${member.id}', 'gearNote', this.value)"
+              oninput="updateCrewField('${escapeJsAttr(member.id)}', 'gearNote', this.value)"
               placeholder="Role / Assigned Gear"
               class="flex-1 min-w-0 px-3 py-2.5 rounded-xl bg-void border border-line focus:border-brand focus:outline-none text-xs sm:text-sm text-white placeholder-neutral-500"
             />
             ${
               state.crewMembers.length > 1
-                ? `<button type="button" onclick="removeCrewRow('${member.id}')" class="p-2.5 rounded-xl bg-void hover:bg-red-950/40 border border-line text-neutral-400 hover:text-red-400 shrink-0" title="Remove member">✕</button>`
+                ? `<button type="button" onclick="removeCrewRow('${escapeJsAttr(member.id)}')" class="p-2.5 rounded-xl bg-void hover:bg-red-950/40 border border-line text-neutral-400 hover:text-red-400 shrink-0" title="Remove member">✕</button>`
                 : ''
             }
           </div>
@@ -1736,8 +1859,8 @@
 
     /**
      * Compresses an uploaded image via HTML5 Canvas:
-     * - receiptUrl: max 720px width, JPEG 0.7 quality (stored in DB & digital receipt)
-     * - emailUrl: max 280px width, JPEG 0.5 quality (safe for EmailJS variable payload limits)
+     * - receiptUrl: max 640px width, JPEG 0.65 quality (crisp & compact for cloud DB)
+     * - emailUrl: max 260px width, JPEG 0.45 quality (safe for EmailJS variable limits)
      */
     function compressImageFile(file) {
       return new Promise((resolve, reject) => {
@@ -1747,8 +1870,8 @@
           const img = new Image();
           img.onerror = () => reject(new Error('Invalid image'));
           img.onload = () => {
-            const receiptUrl = resizeCanvasToJpeg(img, 720, 0.7);
-            const emailUrl = resizeCanvasToJpeg(img, 280, 0.5);
+            const receiptUrl = resizeCanvasToJpeg(img, 640, 0.65);
+            const emailUrl = resizeCanvasToJpeg(img, 260, 0.45);
             const sizeKb = Math.round((receiptUrl.length * 3) / 4 / 1024);
             resolve({ receiptUrl, emailUrl, sizeKb });
           };
@@ -1811,7 +1934,7 @@
             </span>
             <button
               type="button"
-              onclick="removePhoto('${photo.id}')"
+              onclick="removePhoto('${escapeJsAttr(photo.id)}')"
               title="Remove photo"
               class="absolute top-1 right-1 w-6 h-6 rounded-full bg-black/80 hover:bg-red-600 text-white text-xs font-bold flex items-center justify-center shadow"
             >✕</button>
@@ -1845,7 +1968,7 @@
           hour: 'numeric',
           minute: '2-digit',
         });
-      } catch (e) {
+      } catch {
         return isoString;
       }
     }
@@ -1860,7 +1983,7 @@
         if (hrs === 0) return `${mins}m`;
         if (mins === 0) return `${hrs}h`;
         return `${hrs}h ${mins}m`;
-      } catch (e) {
+      } catch {
         return '';
       }
     }
@@ -1930,12 +2053,12 @@
       setCheckoutLoading(true);
 
       try {
-        // Deduct borrowed quantities & persist each updated equipment item to DB
+        // Deduct borrowed quantities & sync each updated equipment item to DB
         const borrowedItemsSnapshot = [];
         for (const cartEntry of state.cart) {
           const eq = state.inventory.find((i) => i.id === cartEntry.equipmentId);
           eq.availableQty -= cartEntry.qty;
-          await GearVaultDB.saveEquipmentItem(eq);
+          await SolaDB.saveEquipmentItem(eq);
 
           borrowedItemsSnapshot.push({
             equipmentId: eq.id,
@@ -1951,7 +2074,7 @@
           now.getDate()
         ).padStart(2, '0')}`;
         const randomCode = Math.floor(1000 + Math.random() * 9000);
-        const receiptId = `GV-${dateStamp}-${randomCode}`;
+        const receiptId = `SOLA-${dateStamp}-${randomCode}`;
 
         const txRecord = {
           receiptId,
@@ -1979,9 +2102,9 @@
         txRecord.emailStatus = emailResult.status;
         txRecord.emailError = emailResult.error || '';
 
-        // Save Transaction to Persistent Database (IndexedDB + Cloud Sync)
+        // Save Transaction to Cloud Database (and local offline mirror)
         state.transactions.unshift(txRecord);
-        await GearVaultDB.saveTransactionRecord(txRecord);
+        await SolaDB.saveTransactionRecord(txRecord);
 
         // Reset Borrow Cart & Checkout Form
         state.cart = [];
@@ -1997,9 +2120,9 @@
         openReceiptModal(receiptId);
 
         if (txRecord.emailStatus === 'sent') {
-          showToast(`Saved to DB & emailed receipt to ${borrowerEmail}!`, 'success');
+          showToast(`Synced to DB & emailed receipt to ${borrowerEmail}!`, 'success');
         } else if (txRecord.emailStatus === 'unconfigured') {
-          showToast(`Saved to DB (${receiptId}). Set EMAILJS_CONFIG in code to send live emails.`, 'info');
+          showToast(`Saved to DB (${receiptId}). Set EMAILJS_CONFIG in code to email borrowers.`, 'info');
         } else {
           showToast(`Saved to DB, but email failed: ${txRecord.emailError}`, 'error');
         }
@@ -2021,7 +2144,7 @@
       if (isLoading) {
         icon.classList.add('hidden');
         spinner.classList.remove('hidden');
-        text.textContent = 'Saving & Emailing Borrower...';
+        text.textContent = 'Syncing DB & Emailing Borrower...';
       } else {
         icon.classList.remove('hidden');
         spinner.classList.add('hidden');
@@ -2030,7 +2153,7 @@
     }
 
     /**
-     * Dispatches receipt email to `txRecord.borrowerEmail` using `EMAILJS_CONFIG`
+     * Dispatches receipt email to `txRecord.borrowerEmail` using code-only `EMAILJS_CONFIG`
      */
     async function sendBorrowerReceiptEmail(txRecord) {
       if (!isEmailJsConfiguredInCode()) {
@@ -2040,7 +2163,7 @@
         };
       }
 
-      if (typeof emailjs === 'undefined') {
+      if (typeof window.emailjs === 'undefined') {
         return {
           status: 'failed',
           error: 'EmailJS SDK failed to load (check internet connection).',
@@ -2090,8 +2213,8 @@
       };
 
       try {
-        emailjs.init({ publicKey: EMAILJS_CONFIG.PUBLIC_KEY });
-        await emailjs.send(EMAILJS_CONFIG.SERVICE_ID, EMAILJS_CONFIG.TEMPLATE_ID, templateParams);
+        window.emailjs.init({ publicKey: EMAILJS_CONFIG.PUBLIC_KEY });
+        await window.emailjs.send(EMAILJS_CONFIG.SERVICE_ID, EMAILJS_CONFIG.TEMPLATE_ID, templateParams);
         return { status: 'sent' };
       } catch (err) {
         const errMsg = (err && (err.text || err.message)) || 'EmailJS send failed';
@@ -2106,7 +2229,7 @@
               photo_4: '',
               photo_5: '',
             };
-            await emailjs.send(EMAILJS_CONFIG.SERVICE_ID, EMAILJS_CONFIG.TEMPLATE_ID, compactParams);
+            await window.emailjs.send(EMAILJS_CONFIG.SERVICE_ID, EMAILJS_CONFIG.TEMPLATE_ID, compactParams);
             return { status: 'sent' };
           } catch (retryErr) {
             return { status: 'failed', error: retryErr.text || retryErr.message || errMsg };
@@ -2125,7 +2248,7 @@
       txRecord.emailStatus = result.status;
       txRecord.emailError = result.error || '';
 
-      await GearVaultDB.saveTransactionRecord(txRecord);
+      await SolaDB.saveTransactionRecord(txRecord);
       openReceiptModal(receiptId);
       renderTransactions();
 
@@ -2150,7 +2273,7 @@
           'no-print px-5 py-3 border-b border-emerald-500/30 bg-emerald-500/10 text-emerald-300 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2 shrink-0';
         banner.innerHTML = `
           <span>✓ Confirmation email sent to borrower: <strong>${escapeHtml(tx.borrowerEmail)}</strong></span>
-          <button type="button" onclick="resendReceiptEmail('${tx.receiptId}')" class="px-2.5 py-1 rounded bg-emerald-500/20 border border-emerald-500/40 font-bold text-white self-start sm:self-auto">
+          <button type="button" onclick="resendReceiptEmail('${escapeJsAttr(tx.receiptId)}')" class="px-2.5 py-1 rounded bg-emerald-500/20 border border-emerald-500/40 font-bold text-white self-start sm:self-auto">
             Resend Email to Borrower
           </button>
         `;
@@ -2159,7 +2282,7 @@
           'no-print px-5 py-3 border-b border-amber-500/30 bg-amber-500/10 text-amber-200 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2 shrink-0';
         banner.innerHTML = `
           <span>Saved in DB. Set <strong>EMAILJS_CONFIG</strong> in code to email <strong>${escapeHtml(tx.borrowerEmail)}</strong>.</span>
-          <button type="button" onclick="resendReceiptEmail('${tx.receiptId}')" class="px-2.5 py-1 rounded bg-brand text-black font-extrabold self-start sm:self-auto">
+          <button type="button" onclick="resendReceiptEmail('${escapeJsAttr(tx.receiptId)}')" class="px-2.5 py-1 rounded bg-brand text-black font-extrabold self-start sm:self-auto">
             Send Email Now
           </button>
         `;
@@ -2168,7 +2291,7 @@
           'no-print px-5 py-3 border-b border-red-500/30 bg-red-500/10 text-red-300 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2 shrink-0';
         banner.innerHTML = `
           <span>⚠ Email delivery failed (${escapeHtml(tx.emailError)}). Saved in DB.</span>
-          <button type="button" onclick="resendReceiptEmail('${tx.receiptId}')" class="px-2.5 py-1 rounded bg-red-500/20 border border-red-500/40 font-bold text-white self-start sm:self-auto">
+          <button type="button" onclick="resendReceiptEmail('${escapeJsAttr(tx.receiptId)}')" class="px-2.5 py-1 rounded bg-red-500/20 border border-red-500/40 font-bold text-white self-start sm:self-auto">
             Resend Email to Borrower
           </button>
         `;
@@ -2181,8 +2304,8 @@
         <!-- Receipt Header -->
         <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4 border-b border-line pb-5">
           <div>
-            <div class="flex items-center gap-2">
-              <span class="px-2.5 py-0.5 rounded bg-brand text-black font-extrabold text-xs tracking-wider">GEARVAULT</span>
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="px-2.5 py-0.5 rounded bg-brand text-black font-extrabold text-xs tracking-wider">SOLA MEDIA PRODUCTIONS</span>
               <span class="text-xs font-mono text-neutral-400">EQUIPMENT BORROW RECEIPT</span>
             </div>
             <h2 class="text-xl sm:text-2xl font-extrabold text-white mt-2">${escapeHtml(tx.borrowerName)}</h2>
@@ -2283,7 +2406,7 @@
                 <img
                   src="${p.dataUrl}"
                   alt="Evidence ${idx + 1}"
-                  onclick="openLightbox('${p.dataUrl}', '${escapeHtml(tx.receiptId)} - Photo #${idx + 1}')"
+                  onclick="openLightbox('${p.dataUrl}', '${escapeJsAttr(tx.receiptId)} - Photo #${idx + 1}')"
                   class="w-full h-full object-cover cursor-zoom-in"
                 />
               </div>
@@ -2310,7 +2433,7 @@
       if (!tx) return;
 
       const text = [
-        `GEARVAULT EQUIPMENT RECEIPT (${tx.receiptId})`,
+        `SOLA MEDIA PRODUCTIONS — EQUIPMENT RECEIPT (${tx.receiptId})`,
         `Borrower: ${tx.borrowerName} (${tx.borrowerEmail})`,
         `Checkout Date: ${formatReadableDateTime(tx.checkoutDate)}`,
         `Event Start: ${formatReadableDateTime(tx.eventStart)}`,
@@ -2415,7 +2538,7 @@
                 <div class="flex items-center gap-2 shrink-0">
                   <button
                     type="button"
-                    onclick="openReceiptModal('${tx.receiptId}')"
+                    onclick="openReceiptModal('${escapeJsAttr(tx.receiptId)}')"
                     class="px-3.5 py-2 rounded-xl bg-void hover:bg-elevated border border-line text-xs font-bold text-white transition-colors"
                   >
                     View / Print Receipt
@@ -2424,7 +2547,7 @@
                     isActive
                       ? `<button
                           type="button"
-                          onclick="promptMarkReturned('${tx.receiptId}')"
+                          onclick="promptMarkReturned('${escapeJsAttr(tx.receiptId)}')"
                           class="px-3.5 py-2 rounded-xl bg-brand hover:bg-brand-hover text-black text-xs font-extrabold transition-colors"
                         >
                           Mark Returned
@@ -2482,7 +2605,7 @@
                   <img
                     src="${p.dataUrl}"
                     alt="Evidence ${idx + 1}"
-                    onclick="openLightbox('${p.dataUrl}', '${escapeHtml(tx.receiptId)} - Photo #${idx + 1}')"
+                    onclick="openLightbox('${p.dataUrl}', '${escapeJsAttr(tx.receiptId)} - Photo #${idx + 1}')"
                     class="w-12 h-12 rounded-lg object-cover border border-line cursor-zoom-in shrink-0 hover:border-brand transition-colors"
                   />
                 `
@@ -2501,33 +2624,38 @@
 
       openConfirmDialog(
         'Mark Equipment Returned',
-        `Confirm return of all ${tx.totalUnits} unit(s) borrowed by ${tx.borrowerName} (${tx.receiptId})? Available stock in the database will be restored immediately.`,
+        `Confirm return of all ${tx.totalUnits} unit(s) borrowed by ${tx.borrowerName} (${tx.receiptId})? Available stock will be restored across all synced devices immediately.`,
         async () => {
-          for (const borrowed of tx.items) {
-            const eq = state.inventory.find((i) => i.id === borrowed.equipmentId);
-            if (eq) {
-              eq.availableQty = Math.min(eq.totalQty, eq.availableQty + borrowed.qty);
-              await GearVaultDB.saveEquipmentItem(eq);
+          try {
+            for (const borrowed of tx.items) {
+              const eq = state.inventory.find((i) => i.id === borrowed.equipmentId);
+              if (eq) {
+                eq.availableQty = Math.min(eq.totalQty, eq.availableQty + borrowed.qty);
+                await SolaDB.saveEquipmentItem(eq);
+              }
             }
+
+            tx.status = 'returned';
+            tx.returnedAt = new Date().toISOString();
+            await SolaDB.saveTransactionRecord(tx);
+
+            renderStats();
+            renderInventory();
+            renderTransactions();
+            showToast(`Returned gear from ${tx.receiptId} to available stock!`, 'success');
+          } catch (err) {
+            console.error('Return gear error:', err);
+            showToast('Failed to update return status in database.', 'error');
           }
-
-          tx.status = 'returned';
-          tx.returnedAt = new Date().toISOString();
-          await GearVaultDB.saveTransactionRecord(tx);
-
-          renderStats();
-          renderInventory();
-          renderTransactions();
-          showToast(`Returned gear from ${tx.receiptId} to available stock!`, 'success');
         }
       );
     }
 
-    // ==================== JSON DATABASE BACKUP EXPORT ====================
+    // ==================== JSON DATABASE BACKUP EXPORT & IMPORT ====================
     function exportDatabaseJson() {
       const payload = {
         exportedAt: new Date().toISOString(),
-        database: 'GearVaultDatabase',
+        organization: 'SOLA Media Productions',
         equipment: state.inventory,
         transactions: state.transactions,
       };
@@ -2535,12 +2663,70 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `gearvault-db-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.download = `sola-media-productions-db-backup-${new Date().toISOString().slice(0, 10)}.json`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
       showToast('Database backup JSON exported!', 'success');
+    }
+
+    function triggerImportDb() {
+      document.getElementById('importDbFileInput').click();
+    }
+
+    function handleImportDbFile(event) {
+      const file = event.target.files?.[0];
+      event.target.value = '';
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (!Array.isArray(parsed.equipment) || !Array.isArray(parsed.transactions)) {
+            showToast('Invalid backup file format.', 'error');
+            return;
+          }
+
+          openConfirmDialog(
+            'Import Database Backup',
+            `Merge ${parsed.equipment.length} equipment item(s) and ${parsed.transactions.length} transaction(s) from "${file.name}" into your database?`,
+            async () => {
+              try {
+                for (const eq of parsed.equipment) {
+                  if (!eq.id) continue;
+                  await SolaDB.saveEquipmentItem(eq);
+                  const idx = state.inventory.findIndex((i) => i.id === eq.id);
+                  if (idx >= 0) state.inventory[idx] = eq;
+                  else state.inventory.push(eq);
+                }
+
+                for (const tx of parsed.transactions) {
+                  if (!tx.receiptId) continue;
+                  await SolaDB.saveTransactionRecord(tx);
+                  const idx = state.transactions.findIndex((t) => t.receiptId === tx.receiptId);
+                  if (idx >= 0) state.transactions[idx] = tx;
+                  else state.transactions.push(tx);
+                }
+
+                state.inventory.sort((a, b) => (a.sortOrder ?? -1) - (b.sortOrder ?? -1));
+                state.transactions.sort((a, b) => new Date(b.checkoutDate) - new Date(a.checkoutDate));
+
+                reconcileCartWithStock();
+                renderAll();
+                showToast('Database backup imported & synced successfully!', 'success');
+              } catch (err) {
+                console.error('Import error:', err);
+                showToast('Error writing imported data to database.', 'error');
+              }
+            }
+          );
+        } catch {
+          showToast('Could not read JSON file. Please select a valid backup.', 'error');
+        }
+      };
+      reader.readAsText(file);
     }
 
     // ==================== CUSTOM CONFIRM DIALOG & LIGHTBOX ====================
@@ -2594,7 +2780,7 @@
         document.execCommand('copy');
         document.body.removeChild(textarea);
         showToast(successMessage, 'success');
-      } catch (err) {
+      } catch {
         showToast('Unable to copy text in this browser context.', 'error');
       }
     }
@@ -2607,6 +2793,10 @@
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#39;');
+    }
+
+    function escapeJsAttr(str) {
+      return escapeHtml(str).replace(/\\/g, '\\\\');
     }
 
     function showToast(message, type = 'info') {
@@ -2639,6 +2829,54 @@
         toast.style.transform = 'translateY(-6px)';
         setTimeout(() => toast.remove(), 300);
       }, 3500);
+    }
+
+    // Expose interactive handlers to inline HTML events
+    Object.assign(window, {
+      switchMainTab,
+      showDbStatusInfo,
+      exportDatabaseJson,
+      triggerImportDb,
+      handleImportDbFile,
+      toggleCartDrawer,
+      renderInventory,
+      clearSearch,
+      openAddEquipmentModal,
+      closeAddEquipmentModal,
+      handleAddEquipmentSubmit,
+      selectCategory,
+      resetFilters,
+      adjustItemStock,
+      promptDeleteEquipment,
+      addToCart,
+      updateCartQty,
+      removeFromCart,
+      clearCart,
+      setQuickNowStart,
+      setQuickPlusHours,
+      addCrewRow,
+      removeCrewRow,
+      updateCrewField,
+      handlePhotoUpload,
+      removePhoto,
+      submitCheckout,
+      resendReceiptEmail,
+      openReceiptModal,
+      closeReceiptModal,
+      copyReceiptSummary,
+      setTransactionFilter,
+      renderTransactions,
+      promptMarkReturned,
+      closeConfirmDialog,
+      openLightbox,
+      closeLightbox,
+    });
+
+    // Boot application once DOM is ready
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', bootstrapApp);
+    } else {
+      bootstrapApp();
     }
   </script>
 </body>
