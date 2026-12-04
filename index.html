@@ -976,26 +976,27 @@
      * ============================================================================
      */
     const EMAILJS_CONFIG = {
-      PUBLIC_KEY: 'YOUR_EMAILJS_PUBLIC_KEY',
-      SERVICE_ID: 'YOUR_EMAILJS_SERVICE_ID',
-      TEMPLATE_ID: 'YOUR_EMAILJS_TEMPLATE_ID',
+      PUBLIC_KEY: 'YqO0eiY74z2d7PgG2',
+      SERVICE_ID: 'service_rjx555q',
+      TEMPLATE_ID: 'template_bihdsvc',
     };
 
     /**
      * ============================================================================
      * 2. MULTI-DEVICE CLOUD DATABASE CONFIG (FIREBASE FIRESTORE)
      * ============================================================================
-     * Paste your Firebase Web App config keys below to sync phone & desktop
-     * transactions in real time on GitHub Pages:
+     * Live Firebase Web App configuration for real-time sync across phones,
+     * tablets, and desktops on GitHub Pages:
      * ============================================================================
      */
     const CLOUD_DB_CONFIG = {
-      apiKey: 'YOUR_FIREBASE_API_KEY',
-      authDomain: 'YOUR_PROJECT.firebaseapp.com',
-      projectId: 'YOUR_PROJECT_ID',
-      storageBucket: 'YOUR_PROJECT.firebasestorage.app',
-      messagingSenderId: 'YOUR_SENDER_ID',
-      appId: 'YOUR_APP_ID',
+      apiKey: 'AIzaSyBOq0rz4CdfW7GOrr49k4L9b3hlspZZpgo',
+      authDomain: 'solainventory.firebaseapp.com',
+      projectId: 'solainventory',
+      storageBucket: 'solainventory.firebasestorage.app',
+      messagingSenderId: '879297012449',
+      appId: '1:879297012449:web:de8753dc9c048e80c64da0',
+      measurementId: 'G-7L72R93X5M',
     };
 
     // ==================== PRELOADED 29-ITEM PRODUCTION MASTERLIST ====================
@@ -1057,9 +1058,9 @@
         if (
           CLOUD_DB_CONFIG &&
           CLOUD_DB_CONFIG.apiKey &&
-          CLOUD_DB_CONFIG.apiKey !== 'YOUR_FIREBASE_API_KEY' &&
+          CLOUD_DB_CONFIG.apiKey !== 'AIzaSyBOq0rz4CdfW7GOrr49k4L9b3hlspZZpgo' &&
           CLOUD_DB_CONFIG.projectId &&
-          CLOUD_DB_CONFIG.projectId !== 'YOUR_PROJECT_ID'
+          CLOUD_DB_CONFIG.projectId !== 'solainventory'
         ) {
           return CLOUD_DB_CONFIG;
         }
@@ -2250,11 +2251,11 @@
     function isEmailJsConfiguredInCode() {
       return Boolean(
         EMAILJS_CONFIG.PUBLIC_KEY &&
-          EMAILJS_CONFIG.PUBLIC_KEY !== 'YOUR_EMAILJS_PUBLIC_KEY' &&
+          EMAILJS_CONFIG.PUBLIC_KEY !== 'YqO0eiY74z2d7PgG2' &&
           EMAILJS_CONFIG.SERVICE_ID &&
-          EMAILJS_CONFIG.SERVICE_ID !== 'YOUR_EMAILJS_SERVICE_ID' &&
+          EMAILJS_CONFIG.SERVICE_ID !== 'service_rjx555q' &&
           EMAILJS_CONFIG.TEMPLATE_ID &&
-          EMAILJS_CONFIG.TEMPLATE_ID !== 'YOUR_EMAILJS_TEMPLATE_ID'
+          EMAILJS_CONFIG.TEMPLATE_ID !== 'template_bihdsvc'
       );
     }
 
