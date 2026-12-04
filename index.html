@@ -85,7 +85,7 @@
       box-shadow: 0 0 24px rgba(255, 107, 0, 0.16);
     }
 
-    /* Print Styles for Clean Physical / PDF Receipt Export */
+    /* High-Contrast Print Styles for Physical / PDF Receipt Export */
     @media print {
       body * {
         visibility: hidden !important;
@@ -105,6 +105,22 @@
         box-shadow: none !important;
         border: none !important;
       }
+      #printableReceiptArea .text-white,
+      #printableReceiptArea .text-neutral-200,
+      #printableReceiptArea .text-neutral-300 {
+        color: #111111 !important;
+      }
+      #printableReceiptArea .text-neutral-400 {
+        color: #525252 !important;
+      }
+      #printableReceiptArea .bg-void,
+      #printableReceiptArea .bg-surface,
+      #printableReceiptArea .bg-elevated {
+        background-color: #F8FAFC !important;
+      }
+      #printableReceiptArea .border-line {
+        border-color: #CBD5E1 !important;
+      }
       .no-print {
         display: none !important;
       }
@@ -113,14 +129,14 @@
 </head>
 <body class="min-h-screen flex flex-col selection:bg-brand selection:text-black">
 
-  <!-- Hidden file input for JSON Database Import -->
+  <!-- Hidden File Input for JSON Database Import -->
   <input id="importDbFileInput" type="file" accept=".json,application/json" onchange="handleImportDbFile(event)" class="hidden" />
 
   <!-- ==================== STICKY HEADER ==================== -->
   <header class="sticky top-0 z-40 bg-void/95 backdrop-blur-md border-b border-line">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
       <div class="flex items-center justify-between h-16 gap-2">
-        <!-- Brand Identity + Live Database Sync Status -->
+        <!-- Brand Identity + Live Database Sync Status Pill -->
         <div class="flex items-center gap-3 min-w-0">
           <div class="w-10 h-10 rounded-xl bg-brand flex items-center justify-center text-black font-extrabold shadow-lg shrink-0">
             <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
@@ -133,13 +149,12 @@
               <h1 class="text-sm sm:text-lg font-extrabold tracking-tight text-white truncate">
                 SOLA <span class="text-brand">Media Productions</span>
               </h1>
-              <!-- Live Cloud / Local Database Sync Pill -->
               <button
                 type="button"
                 id="dbStatusBadge"
-                onclick="showDbStatusInfo()"
-                title="Database Sync Status"
-                class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-elevated border border-line text-[10px] font-mono font-bold text-neutral-300 transition-colors hover:border-brand/50"
+                onclick="openSetupGuideModal()"
+                title="Click for Cloud Sync & Email Setup Guide"
+                class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-elevated border border-line text-[10px] font-mono font-bold text-neutral-300 transition-colors hover:border-brand/50"
               >
                 <span id="dbStatusDot" class="w-1.5 h-1.5 rounded-full bg-brand animate-ping"></span>
                 <span id="dbStatusText">CONNECTING DB...</span>
@@ -151,10 +166,10 @@
 
         <!-- Center Navigation Tabs (Desktop & Tablet) -->
         <nav class="hidden md:flex items-center bg-surface p-1 rounded-xl border border-line">
-          <button id="navMasterlistDesktop" onclick="switchMainTab('masterlist')" class="px-4 py-1.5 rounded-lg text-sm font-bold transition-all bg-brand text-black">
+          <button id="navMasterlistDesktop" type="button" onclick="switchMainTab('masterlist')" class="px-4 py-1.5 rounded-lg text-sm font-bold transition-all bg-brand text-black">
             Inventory Masterlist
           </button>
-          <button id="navTransactionsDesktop" onclick="switchMainTab('transactions')" class="px-4 py-1.5 rounded-lg text-sm font-bold transition-all text-neutral-300 hover:text-white flex items-center gap-2">
+          <button id="navTransactionsDesktop" type="button" onclick="switchMainTab('transactions')" class="px-4 py-1.5 rounded-lg text-sm font-bold transition-all text-neutral-300 hover:text-white flex items-center gap-2">
             <span>Transactions DB</span>
             <span id="activeCheckoutsBadgeDesktop" class="hidden px-1.5 py-0.2 text-xs font-mono font-bold rounded-full bg-brand/20 text-brand border border-brand/40">0</span>
           </button>
@@ -202,10 +217,10 @@
 
       <!-- Mobile Sub-Navigation Tabs -->
       <div class="flex md:hidden items-center gap-2 pb-3">
-        <button id="navMasterlistMobile" onclick="switchMainTab('masterlist')" class="flex-1 py-2 rounded-xl text-xs font-extrabold transition-all bg-brand text-black">
+        <button id="navMasterlistMobile" type="button" onclick="switchMainTab('masterlist')" class="flex-1 py-2 rounded-xl text-xs font-extrabold transition-all bg-brand text-black">
           Inventory Masterlist
         </button>
-        <button id="navTransactionsMobile" onclick="switchMainTab('transactions')" class="flex-1 py-2 rounded-xl text-xs font-extrabold transition-all bg-surface text-neutral-300 border border-line flex items-center justify-center gap-1.5">
+        <button id="navTransactionsMobile" type="button" onclick="switchMainTab('transactions')" class="flex-1 py-2 rounded-xl text-xs font-extrabold transition-all bg-surface text-neutral-300 border border-line flex items-center justify-center gap-1.5">
           <span>Transactions DB</span>
           <span id="activeCheckoutsBadgeMobile" class="hidden px-1.5 py-0.2 text-[11px] font-mono font-bold rounded-full bg-brand text-black">0</span>
         </button>
@@ -216,39 +231,51 @@
   <!-- ==================== MAIN CONTENT AREA ==================== -->
   <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-28 sm:pb-12">
 
-    <!-- Notice Banner when running without Cloud DB Config (e.g., fresh GitHub Pages deploy before pasting keys) -->
-    <div id="localOnlyBanner" class="hidden mb-5 p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/35 text-xs text-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+    <!-- Notice Banner when running without Cloud DB Config -->
+    <div id="localOnlyBanner" class="hidden mb-5 p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/35 text-xs text-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
       <div class="flex items-start sm:items-center gap-2.5">
         <span class="text-brand font-extrabold text-sm shrink-0">⚠</span>
         <span>
-          <strong>Local-Only Mode:</strong> To sync transactions automatically between your phone and desktop on GitHub Pages, paste your cloud database keys into <code class="px-1.5 py-0.5 rounded bg-black/60 text-brand font-mono">CLOUD_DB_CONFIG</code> inside <code class="text-white font-mono">index.html</code>.
+          <strong>Local-Only Mode:</strong> Records are saved in this browser. To sync live across phone and desktop on GitHub Pages, paste your Firebase keys into <code class="px-1.5 py-0.5 rounded bg-black/60 text-brand font-mono">CLOUD_DB_CONFIG</code> inside <code class="text-white font-mono">index.html</code>.
         </span>
       </div>
       <div class="flex items-center gap-2 shrink-0">
+        <button type="button" onclick="openSetupGuideModal()" class="px-3 py-1.5 rounded-lg bg-brand text-black font-extrabold hover:bg-brand-hover transition-colors">
+          Setup Guide
+        </button>
         <button type="button" onclick="triggerImportDb()" class="px-3 py-1.5 rounded-lg bg-black/50 hover:bg-black border border-amber-500/40 text-amber-200 font-bold">
           Import JSON
         </button>
       </div>
     </div>
 
-    <!-- Diagnostic Banner when Cloud Database encounters a permission, auth, or network error -->
+    <!-- Diagnostic Banner when Cloud Database encounters an auth, rule, or network error -->
     <div id="syncErrorBanner" class="hidden mb-5 p-4 rounded-2xl bg-red-500/10 border border-red-500/40 text-xs text-red-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
       <div class="flex items-start gap-2.5">
         <span class="text-red-400 font-extrabold text-sm shrink-0">⚠</span>
         <div class="space-y-1">
           <p class="font-extrabold text-red-300">
-            Cloud Sync Error <span id="syncErrorCodeBadge" class="ml-1 px-1.5 py-0.5 rounded bg-black/60 font-mono text-[11px] text-brand"></span>
+            Cloud Sync Notice <span id="syncErrorCodeBadge" class="ml-1 px-1.5 py-0.5 rounded bg-black/60 font-mono text-[11px] text-brand"></span>
           </p>
           <p id="syncErrorDetailText" class="text-red-200/90 leading-relaxed"></p>
         </div>
       </div>
-      <button
-        type="button"
-        onclick="retryCloudSync()"
-        class="px-3.5 py-2 rounded-xl bg-brand hover:bg-brand-hover text-black font-extrabold text-xs shrink-0 self-start sm:self-center transition-colors"
-      >
-        Retry Sync
-      </button>
+      <div class="flex items-center gap-2 shrink-0 self-start sm:self-center">
+        <button
+          type="button"
+          onclick="copyFirestoreRules()"
+          class="px-3 py-2 rounded-xl bg-black/60 hover:bg-black border border-red-500/40 text-red-200 font-bold text-xs transition-colors"
+        >
+          Copy Rules
+        </button>
+        <button
+          type="button"
+          onclick="retryCloudSync()"
+          class="px-3.5 py-2 rounded-xl bg-brand hover:bg-brand-hover text-black font-extrabold text-xs transition-colors"
+        >
+          Retry Sync
+        </button>
+      </div>
     </div>
 
     <!-- Top Quick Stats Strip -->
@@ -279,9 +306,12 @@
 
       <div class="bg-surface border border-line rounded-2xl p-4">
         <p class="text-xs font-semibold text-neutral-400 uppercase tracking-wider">Active Checkouts</p>
-        <div class="flex items-baseline justify-between mt-1">
-          <span id="statActiveEvents" class="text-2xl sm:text-3xl font-extrabold text-white font-mono">0</span>
-          <button type="button" onclick="switchMainTab('transactions')" class="text-xs text-brand hover:underline font-bold">Open DB →</button>
+        <div class="flex items-baseline justify-between mt-1 gap-2">
+          <div class="flex items-baseline gap-2">
+            <span id="statActiveEvents" class="text-2xl sm:text-3xl font-extrabold text-white font-mono">0</span>
+            <span id="statOverdueBadge" class="hidden px-2 py-0.5 rounded-md bg-red-500/15 border border-red-500/40 text-red-400 text-[10px] font-mono font-extrabold">0 OVERDUE</span>
+          </div>
+          <button type="button" onclick="switchMainTab('transactions')" class="text-xs text-brand hover:underline font-bold shrink-0">Open DB →</button>
         </div>
       </div>
     </section>
@@ -686,6 +716,167 @@
     </div>
   </div>
 
+  <!-- ==================== MODAL 1B: EDIT EQUIPMENT ==================== -->
+  <div id="editEquipmentModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/85 backdrop-blur-xs">
+    <div class="w-full max-w-md bg-surface border border-line rounded-2xl shadow-2xl overflow-hidden">
+      <div class="px-5 py-4 bg-void border-b border-line flex items-center justify-between">
+        <h3 class="text-base font-extrabold text-white">Edit Equipment Details</h3>
+        <button type="button" onclick="closeEditEquipmentModal()" class="p-1.5 rounded-lg text-neutral-400 hover:text-white hover:bg-elevated">✕</button>
+      </div>
+
+      <form id="editEquipmentForm" onsubmit="handleEditEquipmentSubmit(event)" class="p-5 space-y-4">
+        <input id="editEqIdInput" type="hidden" />
+
+        <div>
+          <label for="editEqCategoryInput" class="block text-xs font-semibold text-neutral-300 mb-1.5">
+            Equipment Category <span class="text-brand">*</span>
+          </label>
+          <input
+            id="editEqCategoryInput"
+            type="text"
+            list="categorySuggestions"
+            required
+            class="w-full px-3.5 py-2.5 rounded-xl bg-void border border-line focus:border-brand focus:outline-none text-sm text-white"
+          />
+        </div>
+
+        <div>
+          <label for="editEqNameInput" class="block text-xs font-semibold text-neutral-300 mb-1.5">
+            Brand / Model <span class="text-brand">*</span>
+          </label>
+          <input
+            id="editEqNameInput"
+            type="text"
+            required
+            class="w-full px-3.5 py-2.5 rounded-xl bg-void border border-line focus:border-brand focus:outline-none text-sm text-white"
+          />
+        </div>
+
+        <div>
+          <label for="editEqQtyInput" class="block text-xs font-semibold text-neutral-300 mb-1.5">
+            Total Owned Quantity <span class="text-brand">*</span>
+          </label>
+          <input
+            id="editEqQtyInput"
+            type="number"
+            min="1"
+            max="999"
+            required
+            class="w-full px-3.5 py-2.5 rounded-xl bg-void border border-line focus:border-brand focus:outline-none text-sm text-white font-mono"
+          />
+          <p id="editEqBorrowedHint" class="text-[11px] text-neutral-400 mt-1"></p>
+        </div>
+
+        <div class="pt-2 flex items-center justify-end gap-2.5">
+          <button type="button" onclick="closeEditEquipmentModal()" class="px-4 py-2.5 rounded-xl bg-elevated hover:bg-neutral-700 text-neutral-200 text-sm font-semibold">
+            Cancel
+          </button>
+          <button type="submit" class="px-5 py-2.5 rounded-xl bg-brand hover:bg-brand-hover text-black text-sm font-extrabold">
+            Update Gear
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 1C: RETURN EQUIPMENT INSPECTION ==================== -->
+  <div id="returnEquipmentModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/85 backdrop-blur-xs overflow-y-auto">
+    <div class="w-full max-w-lg bg-surface border border-line rounded-2xl shadow-2xl overflow-hidden my-auto">
+      <div class="px-5 py-4 bg-void border-b border-line flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-extrabold text-white">Return Gear &amp; Inspection</h3>
+          <p id="returnModalSubtitle" class="text-xs font-mono text-brand mt-0.5"></p>
+        </div>
+        <button type="button" onclick="closeReturnModal()" class="p-1.5 rounded-lg text-neutral-400 hover:text-white hover:bg-elevated">✕</button>
+      </div>
+
+      <form id="returnEquipmentForm" onsubmit="submitEquipmentReturn(event)" class="p-5 space-y-4">
+        <input id="returnReceiptIdInput" type="hidden" />
+
+        <div>
+          <p class="text-xs font-extrabold uppercase tracking-wider text-brand mb-2">Items Being Returned to Stock</p>
+          <div id="returnItemsChecklist" class="max-h-44 overflow-y-auto space-y-1.5 pr-1">
+            <!-- Dynamically populated -->
+          </div>
+        </div>
+
+        <div>
+          <label for="returnConditionInput" class="block text-xs font-semibold text-neutral-300 mb-1.5">
+            Return Condition &amp; Inspection Notes (Optional)
+          </label>
+          <textarea
+            id="returnConditionInput"
+            rows="2"
+            placeholder="e.g., All lenses, batteries, and cables verified complete and in good condition."
+            class="w-full px-3.5 py-2.5 rounded-xl bg-void border border-line focus:border-brand focus:outline-none text-xs sm:text-sm text-white placeholder-neutral-500"
+          ></textarea>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label class="text-xs font-semibold text-neutral-300">
+              Return Condition Photos (Optional, up to 3)
+            </label>
+            <span id="returnPhotoCountBadge" class="text-[11px] font-mono text-neutral-400">0 / 3</span>
+          </div>
+          <label class="flex items-center justify-center gap-2 p-3 rounded-xl border border-dashed border-line hover:border-brand bg-void cursor-pointer text-xs font-semibold text-neutral-300 transition-colors">
+            <span class="text-brand font-bold">+ Add Return Photo</span>
+            <input id="returnPhotoInput" type="file" accept="image/*" multiple onchange="handleReturnPhotoUpload(event)" class="hidden" />
+          </label>
+          <div id="returnPhotoPreviewGrid" class="grid grid-cols-3 gap-2 mt-2"></div>
+        </div>
+
+        <div class="pt-2 flex items-center justify-end gap-2.5 border-t border-line">
+          <button type="button" onclick="closeReturnModal()" class="px-4 py-2.5 rounded-xl bg-elevated hover:bg-neutral-700 text-neutral-200 text-sm font-semibold">
+            Cancel
+          </button>
+          <button id="confirmReturnBtn" type="submit" class="px-5 py-2.5 rounded-xl bg-brand hover:bg-brand-hover text-black text-sm font-extrabold">
+            Confirm Return &amp; Restore Stock
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 1D: CLOUD SYNC & EMAILJS SETUP GUIDE ==================== -->
+  <div id="setupGuideModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/85 backdrop-blur-xs overflow-y-auto">
+    <div class="w-full max-w-xl bg-surface border border-line rounded-2xl shadow-2xl overflow-hidden my-auto">
+      <div class="px-5 py-4 bg-void border-b border-line flex items-center justify-between">
+        <h3 class="text-base font-extrabold text-white">Multi-Device Cloud Sync &amp; Email Setup</h3>
+        <button type="button" onclick="closeSetupGuideModal()" class="p-1.5 rounded-lg text-neutral-400 hover:text-white hover:bg-elevated">✕</button>
+      </div>
+
+      <div class="p-5 space-y-4 text-xs text-neutral-300 leading-relaxed max-h-[78vh] overflow-y-auto">
+        <div class="p-3.5 rounded-xl bg-void border border-line space-y-2">
+          <div class="flex items-center justify-between">
+            <p class="font-extrabold text-brand uppercase tracking-wider">1. Multi-Device Cloud Database (Firebase)</p>
+            <button type="button" onclick="copyFirestoreRules()" class="px-2.5 py-1 rounded bg-elevated hover:bg-neutral-700 text-[11px] font-bold text-white">
+              Copy Firestore Rules
+            </button>
+          </div>
+          <p>To sync stock and receipts automatically across phones and desktops:</p>
+          <ol class="list-decimal list-inside space-y-1 text-neutral-300">
+            <li>Create a free project in Firebase Console and enable <strong>Authentication → Anonymous</strong>.</li>
+            <li>Create a <strong>Cloud Firestore</strong> database and publish rules: <code class="px-1.5 py-0.5 rounded bg-elevated text-brand font-mono">allow read, write: if request.auth != null;</code></li>
+            <li>Under <strong>Authentication → Settings → Authorized domains</strong>, ensure your hosting domain (e.g., <code class="text-white font-mono">solamediaproductions-mp4.github.io</code>) is listed.</li>
+            <li>Paste your web app keys into <code class="text-brand font-mono">CLOUD_DB_CONFIG</code> near the top of the script in <code class="text-white font-mono">index.html</code>.</li>
+          </ol>
+        </div>
+
+        <div class="p-3.5 rounded-xl bg-void border border-line space-y-1.5">
+          <p class="font-extrabold text-brand uppercase tracking-wider">2. Automatic Borrower Email Receipts (EmailJS)</p>
+          <p>Paste your Public Key, Service ID, and Template ID into <code class="text-brand font-mono">EMAILJS_CONFIG</code> in <code class="text-white font-mono">index.html</code>. In your EmailJS template, set <strong>To Email</strong> to <code class="text-white font-mono">{{to_email}}</code> and use <code class="text-white font-mono">{{borrower_name}}</code>, <code class="text-white font-mono">{{receipt_id}}</code>, <code class="text-white font-mono">{{event_start}}</code>, <code class="text-white font-mono">{{event_end}}</code>, <code class="text-white font-mono">{{crew_members}}</code>, and <code class="text-white font-mono">{{equipment_list}}</code>.</p>
+        </div>
+
+        <div class="flex justify-end pt-1">
+          <button type="button" onclick="closeSetupGuideModal()" class="px-5 py-2 rounded-xl bg-brand text-black font-extrabold">
+            Got It
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- ==================== MODAL 2: DIGITAL RECEIPT ==================== -->
   <div id="receiptModal" class="fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-5 bg-black/85 backdrop-blur-xs overflow-y-auto">
     <div class="w-full max-w-2xl bg-surface border border-line rounded-2xl shadow-2xl overflow-hidden my-auto max-h-[92vh] flex flex-col">
@@ -755,21 +946,15 @@
   <!-- ==================== TOAST NOTIFICATION CONTAINER ==================== -->
   <div id="toastContainer" class="fixed top-20 right-4 z-50 flex flex-col gap-2 max-w-xs sm:max-w-sm w-full pointer-events-none"></div>
 
-  <!-- ==================== MAIN APPLICATION, CLOUD DATABASE & EMAILJS MODULE ==================== -->
+  <!-- ==================== MAIN APPLICATION & CLOUD DATABASE SCRIPT ==================== -->
   <script type="module">
-    import { initializeApp, getApps, getApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
     import {
-      getAuth,
-      signInAnonymously,
-      signInWithCustomToken
-    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import {
-      getFirestore,
       initializeFirestore,
       doc,
       setDoc,
       deleteDoc,
-      getDocs,
       onSnapshot,
       collection
     } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
@@ -778,164 +963,129 @@
      * ============================================================================
      * 1. EMAILJS CONFIGURATION (EDIT CREDENTIALS HERE IN CODE ONLY)
      * ============================================================================
-     * Paste your EmailJS credentials below so receipts email directly to borrowers.
+     * Paste your EmailJS credentials below so receipts email directly to borrowers:
+     *   - PUBLIC_KEY  : EmailJS Dashboard -> Account -> General
+     *   - SERVICE_ID  : EmailJS Dashboard -> Email Services
+     *   - TEMPLATE_ID : EmailJS Dashboard -> Email Templates
      *
-     * TEMPLATE PARAMETERS PASSED TO YOUR EMAILJS TEMPLATE:
-     *   - {{to_email}}         : Borrower's email address (set "To Email" to {{to_email}})
-     *   - {{borrower_email}}   : Borrower's email address
-     *   - {{reply_to}}         : Borrower's email address
-     *   - {{borrower_name}}    : Borrower's full name
-     *   - {{receipt_id}}       : Unique transaction receipt ID (e.g., SOLA-20261204-4821)
-     *   - {{checkout_date}}    : Timestamp when equipment was checked out
-     *   - {{event_start}}      : Formatted Event Start Date & Time
-     *   - {{event_end}}        : Formatted Event End Date & Time
-     *   - {{crew_members}}     : Formatted list of crew/members and assigned gear
-     *   - {{equipment_list}}   : Plain-text itemized list of borrowed gear & quantities
-     *   - {{{equipment_html}}} : HTML table rows (<tr>...</tr>) for HTML email templates
-     *   - {{total_items}}      : Total unit count borrowed
-     *   - {{photo_count}}      : Number of attached evidence photos (1-5)
-     *   - {{photo_1}}..{{photo_5}} : Compressed base64 image data URLs
+     * Variables sent automatically to your EmailJS template:
+     *   {{to_email}}, {{borrower_email}}, {{reply_to}}, {{borrower_name}},
+     *   {{receipt_id}}, {{checkout_date}}, {{event_start}}, {{event_end}},
+     *   {{crew_members}}, {{equipment_list}}, {{{equipment_html}}},
+     *   {{total_items}}, {{photo_count}}, {{photo_1}} .. {{photo_5}}
      * ============================================================================
      */
-const EMAILJS_CONFIG = {
-      PUBLIC_KEY: 'YqO0eiY74z2d7PgG2',
-      SERVICE_ID: 'service_rjx555q',
-      TEMPLATE_ID: 'template_bihdsvc',
+    const EMAILJS_CONFIG = {
+      PUBLIC_KEY: 'YOUR_EMAILJS_PUBLIC_KEY',
+      SERVICE_ID: 'YOUR_EMAILJS_SERVICE_ID',
+      TEMPLATE_ID: 'YOUR_EMAILJS_TEMPLATE_ID',
     };
 
     /**
      * ============================================================================
-     * 2. CROSS-DEVICE CLOUD DATABASE CONFIGURATION (FOR GITHUB PAGES DEPLOYMENT)
+     * 2. MULTI-DEVICE CLOUD DATABASE CONFIG (FIREBASE FIRESTORE)
      * ============================================================================
-     * When running on GitHub Pages, paste your Firebase Web App config below so
-     * every phone, tablet, and desktop shares ONE live real-time database.
-     * (When running in Canvas Preview, cloud sync connects automatically!)
+     * Paste your Firebase Web App config keys below to sync phone & desktop
+     * transactions in real time on GitHub Pages:
      * ============================================================================
      */
-    const firebaseConfig = {
-      apiKey: "AIzaSyBOq0rz4CdfW7GOrr49k4L9b3hlspZZpgo",
-      authDomain: "solainventory.firebaseapp.com",
-      projectId: "solainventory",
-      storageBucket: "solainventory.firebasestorage.app",
-      messagingSenderId: "879297012449",
-      appId: "1:879297012449:web:de8753dc9c048e80c64da0",
+    const CLOUD_DB_CONFIG = {
+      apiKey: 'YOUR_FIREBASE_API_KEY',
+      authDomain: 'YOUR_PROJECT.firebaseapp.com',
+      projectId: 'YOUR_PROJECT_ID',
+      storageBucket: 'YOUR_PROJECT.firebasestorage.app',
+      messagingSenderId: 'YOUR_SENDER_ID',
+      appId: 'YOUR_APP_ID',
     };
 
     // ==================== PRELOADED 29-ITEM PRODUCTION MASTERLIST ====================
     const DEFAULT_MASTERLIST = [
-      { id: 'eq_01', category: 'Camera', name: 'Canon M50 MII', totalQty: 1, availableQty: 1, sortOrder: 0 },
-      { id: 'eq_02', category: 'Laptop', name: 'ASUS TUF F15', totalQty: 1, availableQty: 1, sortOrder: 1 },
-      { id: 'eq_03', category: 'Lens', name: 'Canon Kit Lens 15-45mm', totalQty: 1, availableQty: 1, sortOrder: 2 },
-      { id: 'eq_04', category: 'Lens', name: 'Canon 50mm f1.8', totalQty: 1, availableQty: 1, sortOrder: 3 },
-      { id: 'eq_05', category: 'Lens Adapter', name: 'Viltrox EF-M 0.71x', totalQty: 1, availableQty: 1, sortOrder: 4 },
-      { id: 'eq_06', category: 'Flash', name: 'Godox 520 II', totalQty: 1, availableQty: 1, sortOrder: 5 },
-      { id: 'eq_07', category: 'Gimbal', name: 'DJI RS4 Mini', totalQty: 1, availableQty: 1, sortOrder: 6 },
-      { id: 'eq_08', category: 'Video Transmitter', name: '200m Lemorele Wireless Transmitter', totalQty: 1, availableQty: 1, sortOrder: 7 },
-      { id: 'eq_09', category: 'Mobile Gimbal', name: 'TNW Mobile Gimbal with arm', totalQty: 1, availableQty: 1, sortOrder: 8 },
-      { id: 'eq_10', category: 'Wireless Microphone', name: 'DJI Mic Mini 2', totalQty: 1, availableQty: 1, sortOrder: 9 },
-      { id: 'eq_11', category: 'Battery', name: 'Canon LP-E12', totalQty: 3, availableQty: 3, sortOrder: 10 },
-      { id: 'eq_12', category: 'Battery', name: 'Energizer 2000mAh Rechargable', totalQty: 1, availableQty: 1, sortOrder: 11 },
-      { id: 'eq_13', category: 'Charger', name: 'Canon Battery Charger', totalQty: 2, availableQty: 2, sortOrder: 12 },
-      { id: 'eq_14', category: 'Battery', name: 'NP750', totalQty: 2, availableQty: 2, sortOrder: 13 },
-      { id: 'eq_15', category: 'Charger', name: 'NP750 Charger', totalQty: 1, availableQty: 1, sortOrder: 14 },
-      { id: 'eq_16', category: 'Memory Card', name: '32GB San Disk', totalQty: 1, availableQty: 1, sortOrder: 15 },
-      { id: 'eq_17', category: 'Camera Strap', name: 'Camera Strap', totalQty: 1, availableQty: 1, sortOrder: 16 },
-      { id: 'eq_18', category: 'Camera', name: 'Fujifilm X-A3 (Orion)', totalQty: 1, availableQty: 1, sortOrder: 17 },
-      { id: 'eq_19', category: 'Drone', name: 'DJI Neo 2 (Orion)', totalQty: 1, availableQty: 1, sortOrder: 18 },
-      { id: 'eq_20', category: 'Light', name: 'Photix Continous Light (Journ)', totalQty: 1, availableQty: 1, sortOrder: 19 },
-      { id: 'eq_21', category: 'Reader', name: 'SD Card Reader', totalQty: 1, availableQty: 1, sortOrder: 20 },
-      { id: 'eq_22', category: 'Cable', name: 'HDMI to Type C', totalQty: 1, availableQty: 1, sortOrder: 21 },
-      { id: 'eq_23', category: 'Cable', name: 'Vention HDMI Cable', totalQty: 2, availableQty: 2, sortOrder: 22 },
-      { id: 'eq_24', category: 'Audio', name: 'Essager Ground Control', totalQty: 1, availableQty: 1, sortOrder: 23 },
-      { id: 'eq_25', category: 'Video', name: 'Video Capture Card', totalQty: 2, availableQty: 2, sortOrder: 24 },
-      { id: 'eq_26', category: 'Audio', name: 'Vention USB Sound Card', totalQty: 1, availableQty: 1, sortOrder: 25 },
-      { id: 'eq_27', category: 'Cable', name: '15m Ethernet Cable', totalQty: 1, availableQty: 1, sortOrder: 26 },
-      { id: 'eq_28', category: 'Cable', name: '5m Ethernet Cable', totalQty: 1, availableQty: 1, sortOrder: 27 },
-      { id: 'eq_29', category: 'Reader', name: 'OTG Reader (Judea)', totalQty: 1, availableQty: 1, sortOrder: 28 },
+      { id: 'eq_01', category: 'Camera', name: 'Canon M50 MII', totalQty: 1, availableQty: 1 },
+      { id: 'eq_02', category: 'Laptop', name: 'ASUS TUF F15', totalQty: 1, availableQty: 1 },
+      { id: 'eq_03', category: 'Lens', name: 'Canon Kit Lens 15-45mm', totalQty: 1, availableQty: 1 },
+      { id: 'eq_04', category: 'Lens', name: 'Canon 50mm f1.8', totalQty: 1, availableQty: 1 },
+      { id: 'eq_05', category: 'Lens Adapter', name: 'Viltrox EF-M 0.71x', totalQty: 1, availableQty: 1 },
+      { id: 'eq_06', category: 'Flash', name: 'Godox 520 II', totalQty: 1, availableQty: 1 },
+      { id: 'eq_07', category: 'Gimbal', name: 'DJI RS4 Mini', totalQty: 1, availableQty: 1 },
+      { id: 'eq_08', category: 'Video Transmitter', name: '200m Lemorele Wireless Transmitter', totalQty: 1, availableQty: 1 },
+      { id: 'eq_09', category: 'Mobile Gimbal', name: 'TNW Mobile Gimbal with arm', totalQty: 1, availableQty: 1 },
+      { id: 'eq_10', category: 'Wireless Microphone', name: 'DJI Mic Mini 2', totalQty: 1, availableQty: 1 },
+      { id: 'eq_11', category: 'Battery', name: 'Canon LP-E12', totalQty: 3, availableQty: 3 },
+      { id: 'eq_12', category: 'Battery', name: 'Energizer 2000mAh Rechargable', totalQty: 1, availableQty: 1 },
+      { id: 'eq_13', category: 'Charger', name: 'Canon Battery Charger', totalQty: 2, availableQty: 2 },
+      { id: 'eq_14', category: 'Battery', name: 'NP750', totalQty: 2, availableQty: 2 },
+      { id: 'eq_15', category: 'Charger', name: 'NP750 Charger', totalQty: 1, availableQty: 1 },
+      { id: 'eq_16', category: 'Memory Card', name: '32GB San Disk', totalQty: 1, availableQty: 1 },
+      { id: 'eq_17', category: 'Camera Strap', name: 'Camera Strap', totalQty: 1, availableQty: 1 },
+      { id: 'eq_18', category: 'Camera', name: 'Fujifilm X-A3 (Orion)', totalQty: 1, availableQty: 1 },
+      { id: 'eq_19', category: 'Drone', name: 'DJI Neo 2 (Orion)', totalQty: 1, availableQty: 1 },
+      { id: 'eq_20', category: 'Light', name: 'Photix Continous Light (Journ)', totalQty: 1, availableQty: 1 },
+      { id: 'eq_21', category: 'Reader', name: 'SD Card Reader', totalQty: 1, availableQty: 1 },
+      { id: 'eq_22', category: 'Cable', name: 'HDMI to Type C', totalQty: 1, availableQty: 1 },
+      { id: 'eq_23', category: 'Cable', name: 'Vention HDMI Cable', totalQty: 2, availableQty: 2 },
+      { id: 'eq_24', category: 'Audio', name: 'Essager Ground Control', totalQty: 1, availableQty: 1 },
+      { id: 'eq_25', category: 'Video', name: 'Video Capture Card', totalQty: 2, availableQty: 2 },
+      { id: 'eq_26', category: 'Audio', name: 'Vention USB Sound Card', totalQty: 1, availableQty: 1 },
+      { id: 'eq_27', category: 'Cable', name: '15m Ethernet Cable', totalQty: 1, availableQty: 1 },
+      { id: 'eq_28', category: 'Cable', name: '5m Ethernet Cable', totalQty: 1, availableQty: 1 },
+      { id: 'eq_29', category: 'Reader', name: 'OTG Reader (Judea)', totalQty: 1, availableQty: 1 },
     ];
 
     /**
      * ============================================================================
-     * REAL-TIME CROSS-DEVICE DATABASE ENGINE (Firestore Primary + IndexedDB Mirror)
+     * HYBRID MULTI-DEVICE DATABASE LAYER (SolaDB: Firestore Cloud + IndexedDB)
      * ============================================================================
-     * - Strictly follows path convention: /artifacts/{appId}/public/data/{collection}
-     * - Authenticates FIRST (Custom Token priority, then Anonymous fallback)
-     * - Simple collection() queries only; sorting & filtering happen in memory
-     * - Automatically falls back to IndexedDB offline storage if CLOUD_DB_CONFIG
-     *   still has placeholder values on a static host.
      */
     const SolaDB = {
       IDB_NAME: 'SolaMediaProductionsDB',
       IDB_VERSION: 1,
       idb: null,
-      db: null,
+      firestore: null,
       user: null,
-      cloudConnected: false,
-      lastError: null,
-      unsubEq: null,
-      unsubTx: null,
-      appId: typeof __app_id !== 'undefined' ? __app_id : 'sola-media-productions',
-
-      getFriendlyErrorHint(err) {
-        const code = (err && err.code) || 'unknown-error';
-        const rawMsg = (err && err.message) || 'Unable to connect to Cloud Firestore.';
-
-        if (code === 'permission-denied') {
-          return {
-            code,
-            hint: 'Firestore Security Rules blocked access. In Firebase Console → Firestore Database → Rules, set "allow read, write: if request.auth != null;" and click Publish.',
-          };
-        }
-        if (code === 'auth/operation-not-allowed' || code === 'auth/admin-restricted-operation') {
-          return {
-            code,
-            hint: 'Anonymous Sign-In is disabled. In Firebase Console → Authentication → Sign-in method, enable "Anonymous" and click Save.',
-          };
-        }
-        if (code === 'auth/unauthorized-domain') {
-          return {
-            code,
-            hint: 'This website domain is not authorized in Firebase. Go to Firebase Console → Authentication → Settings → Authorized domains and add your github.io domain.',
-          };
-        }
-        if (code === 'not-found' || code === 'failed-precondition') {
-          return {
-            code,
-            hint: 'Cloud Firestore database not found. In Firebase Console → Databases & Storage → Cloud Firestore, make sure you created the "(default)" database.',
-          };
-        }
-        if (code === 'unavailable') {
-          return {
-            code,
-            hint: 'Network or firewall blocked Cloud Firestore. Check your internet connection or school/office Wi-Fi restrictions and tap Retry Sync.',
-          };
-        }
-        return { code, hint: rawMsg };
-      },
+      cloudEnabled: false,
+      unsubEquipment: null,
+      unsubTransactions: null,
+      onEqCallback: null,
+      onTxCallback: null,
 
       resolveFirebaseConfig() {
-        // 1. Check runtime-injected environment config first
         if (typeof __firebase_config !== 'undefined' && __firebase_config) {
-          try {
-            return typeof __firebase_config === 'string'
-              ? JSON.parse(__firebase_config)
-              : __firebase_config;
-          } catch (e) {
-            console.warn('Could not parse environment cloud config:', e);
-          }
+          return typeof __firebase_config === 'string'
+            ? JSON.parse(__firebase_config)
+            : __firebase_config;
         }
-        // 2. Otherwise check user-provided CLOUD_DB_CONFIG in code
-        const isConfigured =
+        if (
+          CLOUD_DB_CONFIG &&
           CLOUD_DB_CONFIG.apiKey &&
-          CLOUD_DB_CONFIG.apiKey !== 'AIzaSyBOq0rz4CdfW7GOrr49k4L9b3hlspZZpgo' &&
+          CLOUD_DB_CONFIG.apiKey !== 'YOUR_FIREBASE_API_KEY' &&
           CLOUD_DB_CONFIG.projectId &&
-          CLOUD_DB_CONFIG.projectId !== 'solainventory';
-        return isConfigured ? CLOUD_DB_CONFIG : null;
+          CLOUD_DB_CONFIG.projectId !== 'YOUR_PROJECT_ID'
+        ) {
+          return CLOUD_DB_CONFIG;
+        }
+        return null;
+      },
+
+      getCollectionRefs() {
+        if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+          const appId = typeof __app_id !== 'undefined' ? __app_id : 'sola-media-productions';
+          return {
+            eqCol: collection(this.firestore, 'artifacts', appId, 'public', 'data', 'equipment'),
+            txCol: collection(this.firestore, 'artifacts', appId, 'public', 'data', 'transactions'),
+            eqDoc: (id) => doc(this.firestore, 'artifacts', appId, 'public', 'data', 'equipment', id),
+            txDoc: (id) => doc(this.firestore, 'artifacts', appId, 'public', 'data', 'transactions', id),
+          };
+        }
+        return {
+          eqCol: collection(this.firestore, 'sola_equipment'),
+          txCol: collection(this.firestore, 'sola_transactions'),
+          eqDoc: (id) => doc(this.firestore, 'sola_equipment', id),
+          txDoc: (id) => doc(this.firestore, 'sola_transactions', id),
+        };
       },
 
       openIndexedDB() {
         return new Promise((resolve, reject) => {
-          if (typeof indexedDB === 'undefined') return resolve(null);
           const req = indexedDB.open(this.IDB_NAME, this.IDB_VERSION);
           req.onupgradeneeded = (e) => {
             const db = e.target.result;
@@ -954,355 +1104,237 @@ const EMAILJS_CONFIG = {
         });
       },
 
-      idbGetAll(storeName) {
+      getAllLocal(storeName) {
         return new Promise((resolve) => {
           if (!this.idb) return resolve([]);
-          try {
-            const tx = this.idb.transaction(storeName, 'readonly');
-            const req = tx.objectStore(storeName).getAll();
-            req.onsuccess = () => resolve(req.result || []);
-            req.onerror = () => resolve([]);
-          } catch {
-            resolve([]);
-          }
+          const tx = this.idb.transaction(storeName, 'readonly');
+          const req = tx.objectStore(storeName).getAll();
+          req.onsuccess = () => resolve(req.result || []);
+          req.onerror = () => resolve([]);
         });
       },
 
-      idbPut(storeName, record) {
+      putLocal(storeName, record) {
         return new Promise((resolve) => {
           if (!this.idb) return resolve();
-          try {
-            const tx = this.idb.transaction(storeName, 'readwrite');
-            tx.objectStore(storeName).put(record);
-            tx.oncomplete = () => resolve();
-            tx.onerror = () => resolve();
-          } catch {
-            resolve();
-          }
+          const tx = this.idb.transaction(storeName, 'readwrite');
+          const req = tx.objectStore(storeName).put(record);
+          req.onsuccess = () => resolve();
+          req.onerror = () => resolve();
         });
       },
 
-      idbDelete(storeName, key) {
+      deleteLocal(storeName, key) {
         return new Promise((resolve) => {
           if (!this.idb) return resolve();
-          try {
-            const tx = this.idb.transaction(storeName, 'readwrite');
-            tx.objectStore(storeName).delete(key);
-            tx.oncomplete = () => resolve();
-            tx.onerror = () => resolve();
-          } catch {
-            resolve();
-          }
-        });
-      },
-
-      idbReplaceStore(storeName, records) {
-        return new Promise((resolve) => {
-          if (!this.idb) return resolve();
-          try {
-            const tx = this.idb.transaction(storeName, 'readwrite');
-            const store = tx.objectStore(storeName);
-            store.clear();
-            for (const rec of records) {
-              store.put(rec);
-            }
-            tx.oncomplete = () => resolve();
-            tx.onerror = () => resolve();
-          } catch {
-            resolve();
-          }
+          const tx = this.idb.transaction(storeName, 'readwrite');
+          const req = tx.objectStore(storeName).delete(key);
+          req.onsuccess = () => resolve();
+          req.onerror = () => resolve();
         });
       },
 
       async init(onEquipmentSync, onTransactionsSync) {
+        this.onEqCallback = onEquipmentSync;
+        this.onTxCallback = onTransactionsSync;
+
         updateDbStatusBadge('connecting');
-        hideSyncErrorBanner();
-        this.lastError = null;
+        await this.openIndexedDB();
 
-        // Clean up any prior real-time listeners on retry
-        if (typeof this.unsubEq === 'function') {
-          this.unsubEq();
-          this.unsubEq = null;
-        }
-        if (typeof this.unsubTx === 'function') {
-          this.unsubTx();
-          this.unsubTx = null;
-        }
+        let localEquipment = await this.getAllLocal('equipment');
+        let localTransactions = await this.getAllLocal('transactions');
 
-        // Initialize offline IndexedDB cache first for fast startup
-        try {
-          await this.openIndexedDB();
-        } catch (err) {
-          console.warn('IndexedDB unavailable:', err);
-        }
-
-        let localEquipment = await this.idbGetAll('equipment');
-        let localTransactions = await this.idbGetAll('transactions');
-
-        const config = this.resolveFirebaseConfig();
-        if (config) {
-          try {
-            const app = getApps().length ? getApp() : initializeApp(config);
-            const auth = getAuth(app);
-
-            // Auto-detect long polling so school/office/mobile firewalls don't break real-time sync
-            try {
-              this.db = initializeFirestore(app, { experimentalAutoDetectLongPolling: true });
-            } catch {
-              this.db = getFirestore(app);
-            }
-
-            // RULE 3: Authenticate FIRST before any Firestore query or write
-            if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-              const cred = await signInWithCustomToken(auth, __initial_auth_token);
-              this.user = cred.user;
-            } else {
-              const cred = await signInAnonymously(auth);
-              this.user = cred.user;
-            }
-
-            if (this.user) {
-              this.cloudConnected = true;
-
-              // RULE 1 & RULE 2: Strict path & simple collection() query
-              const eqCol = collection(this.db, 'artifacts', this.appId, 'public', 'data', 'equipment');
-              const txCol = collection(this.db, 'artifacts', this.appId, 'public', 'data', 'transactions');
-
-              // Check if cloud masterlist is empty; seed 29 default items once
-              const initialEqSnap = await getDocs(eqCol);
-              if (initialEqSnap.empty) {
-                const seedSource = localEquipment.length > 0 ? localEquipment : DEFAULT_MASTERLIST;
-                await Promise.all(
-                  seedSource.map((item) =>
-                    setDoc(doc(this.db, 'artifacts', this.appId, 'public', 'data', 'equipment', item.id), item)
-                  )
-                );
-              }
-
-              // Real-time listener for Equipment Masterlist across all devices
-              this.unsubEq = onSnapshot(
-                eqCol,
-                async (snapshot) => {
-                  const items = [];
-                  snapshot.forEach((docSnap) => items.push(docSnap.data()));
-                  items.sort((a, b) => (a.sortOrder ?? -1) - (b.sortOrder ?? -1));
-                  await this.idbReplaceStore('equipment', items);
-                  this.lastError = null;
-                  hideSyncErrorBanner();
-                  updateDbStatusBadge('cloud');
-                  onEquipmentSync(items);
-                },
-                (err) => {
-                  console.error('Cloud equipment listener error:', err);
-                  this.cloudConnected = false;
-                  this.lastError = this.getFriendlyErrorHint(err);
-                  updateDbStatusBadge('error');
-                  showSyncErrorBanner(this.lastError.code, this.lastError.hint);
-                }
-              );
-
-              // Real-time listener for Transactions across all devices
-              this.unsubTx = onSnapshot(
-                txCol,
-                async (snapshot) => {
-                  const txs = [];
-                  snapshot.forEach((docSnap) => txs.push(docSnap.data()));
-                  txs.sort((a, b) => new Date(b.checkoutDate) - new Date(a.checkoutDate));
-                  await this.idbReplaceStore('transactions', txs);
-                  onTransactionsSync(txs);
-                },
-                (err) => {
-                  console.error('Cloud transactions listener error:', err);
-                  this.cloudConnected = false;
-                  this.lastError = this.getFriendlyErrorHint(err);
-                  updateDbStatusBadge('error');
-                  showSyncErrorBanner(this.lastError.code, this.lastError.hint);
-                }
-              );
-
-              updateDbStatusBadge('cloud');
-              document.getElementById('localOnlyBanner').classList.add('hidden');
-
-              // Return immediate cached/default view while first snapshot streams in
-              const initialEq = localEquipment.length > 0 ? localEquipment : DEFAULT_MASTERLIST.map((i) => ({ ...i }));
-              initialEq.sort((a, b) => (a.sortOrder ?? -1) - (b.sortOrder ?? -1));
-              localTransactions.sort((a, b) => new Date(b.checkoutDate) - new Date(a.checkoutDate));
-              return { equipment: initialEq, transactions: localTransactions };
-            }
-          } catch (err) {
-            console.error('Cloud database connection failed:', err);
-            this.cloudConnected = false;
-            this.lastError = this.getFriendlyErrorHint(err);
-            updateDbStatusBadge('error');
-            showSyncErrorBanner(this.lastError.code, this.lastError.hint);
-            document.getElementById('localOnlyBanner').classList.add('hidden');
-
-            if (localEquipment.length === 0) {
-              localEquipment = DEFAULT_MASTERLIST.map((item) => ({ ...item }));
-              for (const item of localEquipment) {
-                await this.idbPut('equipment', item);
-              }
-            }
-            localEquipment.sort((a, b) => (a.sortOrder ?? -1) - (b.sortOrder ?? -1));
-            localTransactions.sort((a, b) => new Date(b.checkoutDate) - new Date(a.checkoutDate));
-            return { equipment: localEquipment, transactions: localTransactions };
-          }
-        }
-
-        // Local IndexedDB Fallback (when CLOUD_DB_CONFIG is not yet configured on GitHub Pages)
         if (localEquipment.length === 0) {
-          localEquipment = DEFAULT_MASTERLIST.map((item) => ({ ...item }));
+          localEquipment = DEFAULT_MASTERLIST.map((item, idx) => ({ ...item, sortOrder: idx }));
           for (const item of localEquipment) {
-            await this.idbPut('equipment', item);
+            await this.putLocal('equipment', item);
           }
         }
 
-        localEquipment.sort((a, b) => (a.sortOrder ?? -1) - (b.sortOrder ?? -1));
+        localEquipment.sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
         localTransactions.sort((a, b) => new Date(b.checkoutDate) - new Date(a.checkoutDate));
 
-        updateDbStatusBadge('local');
-        document.getElementById('localOnlyBanner').classList.remove('hidden');
+        await this.connectCloud(localEquipment, localTransactions);
         return { equipment: localEquipment, transactions: localTransactions };
+      },
+
+      async connectCloud(seedEquipment, seedTransactions) {
+        const fbConfig = this.resolveFirebaseConfig();
+        if (!fbConfig) {
+          this.cloudEnabled = false;
+          hideSyncErrorBanner();
+          updateDbStatusBadge('local');
+          document.getElementById('localOnlyBanner')?.classList.remove('hidden');
+          return false;
+        }
+
+        document.getElementById('localOnlyBanner')?.classList.add('hidden');
+        updateDbStatusBadge('connecting');
+
+        try {
+          const app = initializeApp(fbConfig);
+          const auth = getAuth(app);
+          // Auto-detect long-polling ensures reliable connections across mobile & restricted networks
+          this.firestore = initializeFirestore(app, {
+            experimentalAutoDetectLongPolling: true,
+          });
+
+          if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+            const cred = await signInWithCustomToken(auth, __initial_auth_token);
+            this.user = cred.user;
+          } else {
+            const cred = await signInAnonymously(auth);
+            this.user = cred.user;
+          }
+
+          if (!this.user) throw new Error('Anonymous authentication returned no user.');
+
+          const refs = this.getCollectionRefs();
+
+          if (this.unsubEquipment) this.unsubEquipment();
+          if (this.unsubTransactions) this.unsubTransactions();
+
+          let initialCloudCheckDone = false;
+
+          this.unsubEquipment = onSnapshot(
+            refs.eqCol,
+            async (snapshot) => {
+              hideSyncErrorBanner();
+              this.cloudEnabled = true;
+              updateDbStatusBadge('cloud');
+
+              const cloudItems = [];
+              snapshot.forEach((docSnap) => cloudItems.push(docSnap.data()));
+
+              if (cloudItems.length === 0 && !initialCloudCheckDone) {
+                initialCloudCheckDone = true;
+                for (const item of seedEquipment) {
+                  await setDoc(refs.eqDoc(item.id), item);
+                }
+                return;
+              }
+
+              initialCloudCheckDone = true;
+              cloudItems.sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+              for (const item of cloudItems) {
+                await this.putLocal('equipment', item);
+              }
+              if (this.onEqCallback) this.onEqCallback(cloudItems);
+            },
+            (err) => {
+              console.error('Firestore equipment listener error:', err);
+              this.cloudEnabled = false;
+              updateDbStatusBadge('error');
+              showSyncErrorBanner(err);
+            }
+          );
+
+          this.unsubTransactions = onSnapshot(
+            refs.txCol,
+            async (snapshot) => {
+              const cloudTxs = [];
+              snapshot.forEach((docSnap) => cloudTxs.push(docSnap.data()));
+
+              if (cloudTxs.length === 0 && seedTransactions && seedTransactions.length > 0) {
+                for (const tx of seedTransactions) {
+                  await this.pushTransactionToCloud(tx);
+                }
+                return;
+              }
+
+              cloudTxs.sort((a, b) => new Date(b.checkoutDate) - new Date(a.checkoutDate));
+              for (const tx of cloudTxs) {
+                await this.putLocal('transactions', tx);
+              }
+              if (this.onTxCallback) this.onTxCallback(cloudTxs);
+            },
+            (err) => {
+              console.error('Firestore transactions listener error:', err);
+              this.cloudEnabled = false;
+              updateDbStatusBadge('error');
+              showSyncErrorBanner(err);
+            }
+          );
+
+          this.cloudEnabled = true;
+          hideSyncErrorBanner();
+          updateDbStatusBadge('cloud');
+          return true;
+        } catch (err) {
+          console.error('Cloud database connection failed:', err);
+          this.cloudEnabled = false;
+          updateDbStatusBadge('error');
+          showSyncErrorBanner(err);
+          return false;
+        }
       },
 
       async saveEquipmentItem(item) {
         updateDbStatusBadge('saving');
-        await this.idbPut('equipment', item);
-        if (this.cloudConnected && this.user && this.db) {
-          try {
-            const ref = doc(this.db, 'artifacts', this.appId, 'public', 'data', 'equipment', item.id);
-            await setDoc(ref, item);
-            updateDbStatusBadge('cloud');
-          } catch (err) {
-            this.lastError = this.getFriendlyErrorHint(err);
-            updateDbStatusBadge('error');
-            showSyncErrorBanner(this.lastError.code, this.lastError.hint);
-            throw err;
-          }
-        } else {
-          updateDbStatusBadge(this.lastError ? 'error' : 'local');
+        await this.putLocal('equipment', item);
+        if (this.cloudEnabled && this.user && this.firestore) {
+          const refs = this.getCollectionRefs();
+          await setDoc(refs.eqDoc(item.id), item);
         }
+        updateDbStatusBadge(this.cloudEnabled ? 'cloud' : 'local');
       },
 
       async deleteEquipmentItem(id) {
         updateDbStatusBadge('saving');
-        await this.idbDelete('equipment', id);
-        if (this.cloudConnected && this.user && this.db) {
-          try {
-            const ref = doc(this.db, 'artifacts', this.appId, 'public', 'data', 'equipment', id);
-            await deleteDoc(ref);
-            updateDbStatusBadge('cloud');
-          } catch (err) {
-            this.lastError = this.getFriendlyErrorHint(err);
-            updateDbStatusBadge('error');
-            showSyncErrorBanner(this.lastError.code, this.lastError.hint);
-            throw err;
-          }
+        await this.deleteLocal('equipment', id);
+        if (this.cloudEnabled && this.user && this.firestore) {
+          const refs = this.getCollectionRefs();
+          await deleteDoc(refs.eqDoc(id));
+        }
+        updateDbStatusBadge(this.cloudEnabled ? 'cloud' : 'local');
+      },
+
+      async pushTransactionToCloud(tx) {
+        if (!this.cloudEnabled || !this.user || !this.firestore) return;
+        const refs = this.getCollectionRefs();
+        const serializedSize = JSON.stringify(tx).length;
+        if (serializedSize > 880000) {
+          const compactTx = {
+            ...tx,
+            photos: (tx.photos || []).map((p) => ({
+              name: p.name,
+              dataUrl: p.emailThumbUrl || p.dataUrl,
+            })),
+            returnPhotos: (tx.returnPhotos || []).slice(0, 2).map((rp) => ({
+              name: rp.name,
+              dataUrl: rp.dataUrl,
+            })),
+          };
+          await setDoc(refs.txDoc(tx.receiptId), compactTx);
         } else {
-          updateDbStatusBadge(this.lastError ? 'error' : 'local');
+          await setDoc(refs.txDoc(tx.receiptId), tx);
         }
       },
 
       async saveTransactionRecord(tx) {
         updateDbStatusBadge('saving');
-        await this.idbPut('transactions', tx);
-        if (this.cloudConnected && this.user && this.db) {
-          try {
-            const ref = doc(this.db, 'artifacts', this.appId, 'public', 'data', 'transactions', tx.receiptId);
-            // Enforce safe Firestore 1MB document ceiling for up to 5 photos
-            let payloadToSave = tx;
-            if (JSON.stringify(tx).length > 850000) {
-              payloadToSave = {
-                ...tx,
-                photos: tx.photos.map((p) => ({
-                  name: p.name,
-                  dataUrl: p.emailThumbUrl || p.dataUrl,
-                  emailThumbUrl: p.emailThumbUrl || p.dataUrl,
-                })),
-              };
-            }
-            await setDoc(ref, payloadToSave);
-            updateDbStatusBadge('cloud');
-          } catch (err) {
-            this.lastError = this.getFriendlyErrorHint(err);
-            updateDbStatusBadge('error');
-            showSyncErrorBanner(this.lastError.code, this.lastError.hint);
-            throw err;
-          }
-        } else {
-          updateDbStatusBadge(this.lastError ? 'error' : 'local');
-        }
+        await this.putLocal('transactions', tx);
+        await this.pushTransactionToCloud(tx);
+        updateDbStatusBadge(this.cloudEnabled ? 'cloud' : 'local');
       },
     };
 
     // ==================== APPLICATION STATE ====================
     const state = {
       inventory: [],
-      cart: [], // Active borrow cart: [{ equipmentId, qty }]
+      cart: [],
       transactions: [],
       selectedCategory: 'All',
       activeMainTab: 'masterlist',
-      txFilter: 'all', // 'all' | 'active' | 'returned'
+      txFilter: 'all',
       crewMembers: [{ id: 'crew_1', name: '', gearNote: '' }],
-      attachedPhotos: [], // [{ id, name, dataUrl, emailThumbUrl, sizeKb }]
+      attachedPhotos: [],
+      returnPhotos: [],
       activeReceiptId: null,
       pendingConfirmCallback: null,
     };
 
-    // ==================== STARTUP ====================
-    async function bootstrapApp() {
-      try {
-        const loaded = await SolaDB.init(
-          (syncedEquipment) => {
-            state.inventory = syncedEquipment;
-            reconcileCartWithStock();
-            renderStats();
-            renderCategoryPills();
-            renderInventory();
-            renderCart();
-          },
-          (syncedTransactions) => {
-            state.transactions = syncedTransactions;
-            renderStats();
-            renderTransactions();
-            // Refresh open receipt modal if status updated from another device
-            if (state.activeReceiptId && !document.getElementById('receiptModal').classList.contains('hidden')) {
-              openReceiptModal(state.activeReceiptId);
-            }
-          }
-        );
-
-        state.inventory = loaded.equipment;
-        state.transactions = loaded.transactions;
-      } catch (err) {
-        console.error('Initialization error:', err);
-        state.inventory = DEFAULT_MASTERLIST.map((item) => ({ ...item }));
-        updateDbStatusBadge('error');
-      }
-
-      renderAll();
-    }
-
-    function renderAll() {
-      renderStats();
-      renderCategoryPills();
-      renderInventory();
-      renderCart();
-      renderCrewRows();
-      renderPhotoPreviews();
-      renderTransactions();
-    }
-
-    function reconcileCartWithStock() {
-      state.cart = state.cart
-        .map((c) => {
-          const eq = state.inventory.find((i) => i.id === c.equipmentId);
-          if (!eq || eq.availableQty <= 0) return null;
-          return { equipmentId: c.equipmentId, qty: Math.min(c.qty, eq.availableQty) };
-        })
-        .filter(Boolean);
-    }
-
+    // ==================== DATABASE STATUS & DIAGNOSTIC HELPERS ====================
     function updateDbStatusBadge(mode) {
       const dot = document.getElementById('dbStatusDot');
       const text = document.getElementById('dbStatusText');
@@ -1312,54 +1344,82 @@ const EMAILJS_CONFIG = {
       if (mode === 'connecting') {
         dot.className = 'w-1.5 h-1.5 rounded-full bg-brand animate-ping';
         text.textContent = 'CONNECTING DB...';
-        badge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-elevated border border-line text-[10px] font-mono font-bold text-neutral-300 transition-colors hover:border-brand/50';
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-elevated border border-brand/40 text-[10px] font-mono font-bold text-brand';
       } else if (mode === 'saving') {
         dot.className = 'w-1.5 h-1.5 rounded-full bg-brand animate-ping';
         text.textContent = 'SYNCING...';
-        badge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-elevated border border-brand/40 text-[10px] font-mono font-bold text-brand transition-colors';
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-elevated border border-brand/40 text-[10px] font-mono font-bold text-brand';
       } else if (mode === 'cloud') {
         dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400';
         text.textContent = 'DB: CLOUD SYNCED';
-        badge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-elevated border border-emerald-500/40 text-[10px] font-mono font-bold text-emerald-400 transition-colors hover:border-emerald-400';
-      } else if (mode === 'error') {
-        dot.className = 'w-1.5 h-1.5 rounded-full bg-red-500';
-        text.textContent = 'DB: SYNC ERROR';
-        badge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-elevated border border-red-500/40 text-[10px] font-mono font-bold text-red-400 transition-colors hover:border-red-400';
-      } else {
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-elevated border border-emerald-500/40 text-[10px] font-mono font-bold text-emerald-400';
+      } else if (mode === 'local') {
         dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-400';
         text.textContent = 'DB: LOCAL ONLY';
-        badge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-elevated border border-amber-500/40 text-[10px] font-mono font-bold text-amber-300 transition-colors hover:border-amber-400';
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-elevated border border-amber-500/40 text-[10px] font-mono font-bold text-amber-300';
+      } else {
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-red-500';
+        text.textContent = 'DB: SYNC ERROR';
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-elevated border border-red-500/40 text-[10px] font-mono font-bold text-red-400';
       }
     }
 
-    function showSyncErrorBanner(code, hint) {
+    function showSyncErrorBanner(err) {
       const banner = document.getElementById('syncErrorBanner');
-      const codeEl = document.getElementById('syncErrorCodeBadge');
-      const detailEl = document.getElementById('syncErrorDetailText');
-      if (!banner || !codeEl || !detailEl) return;
-      codeEl.textContent = code || 'error';
-      detailEl.textContent = hint || 'Unable to sync with Cloud Firestore.';
+      const codeBadge = document.getElementById('syncErrorCodeBadge');
+      const detailText = document.getElementById('syncErrorDetailText');
+      if (!banner || !codeBadge || !detailText) return;
+
+      const code = (err && err.code) || 'sync-error';
+      const rawMsg = (err && err.message) || 'Could not reach Cloud Firestore.';
+      const currentHost = window.location.hostname || 'this domain';
+      codeBadge.textContent = code;
+
+      let guidance = rawMsg;
+      if (code === 'permission-denied' || rawMsg.toLowerCase().includes('permission')) {
+        guidance =
+          'Firestore security rules blocked access. Open Firebase Console → Cloud Firestore → Rules, click "Copy Rules" on the right, paste them, and click Publish.';
+      } else if (code === 'auth/operation-not-allowed' || code === 'auth/admin-restricted-operation') {
+        guidance =
+          'Anonymous sign-in is disabled. Open Firebase Console → Authentication → Sign-in method → Anonymous, toggle Enable on, and click Save.';
+      } else if (code === 'auth/configuration-not-found') {
+        guidance =
+          'Firebase Authentication is not initialized yet. Open Firebase Console → Authentication, click "Get started", and enable Anonymous sign-in.';
+      } else if (code === 'auth/unauthorized-domain') {
+        guidance = `Domain "${currentHost}" is not authorized. Open Firebase Console → Authentication → Settings → Authorized domains and add "${currentHost}".`;
+      } else if (code === 'auth/invalid-api-key' || code === 'auth/api-key-not-valid.-please-pass-a-valid-api-key.') {
+        guidance =
+          'The apiKey in CLOUD_DB_CONFIG is invalid. Double-check your Firebase Project Settings → Your apps → Web config.';
+      }
+
+      detailText.textContent = guidance;
       banner.classList.remove('hidden');
     }
 
     function hideSyncErrorBanner() {
-      const banner = document.getElementById('syncErrorBanner');
-      if (banner) banner.classList.add('hidden');
+      document.getElementById('syncErrorBanner')?.classList.add('hidden');
+    }
+
+    function copyFirestoreRules() {
+      const rulesSnippet = [
+        'rules_version = \'2\';',
+        'service cloud.firestore {',
+        '  match /databases/{database}/documents {',
+        '    match /{document=**} {',
+        '      allow read, write: if request.auth != null;',
+        '    }',
+        '  }',
+        '}',
+      ].join('\n');
+      copyTextToClipboard(rulesSnippet, 'Firestore rules copied! Paste them into Firebase Console → Rules.');
     }
 
     async function retryCloudSync() {
-      showToast('Reconnecting to Cloud Database...', 'info');
-      await bootstrapApp();
-    }
-
-    function showDbStatusInfo() {
-      if (SolaDB.lastError) {
-        showSyncErrorBanner(SolaDB.lastError.code, SolaDB.lastError.hint);
-        showToast(`${SolaDB.lastError.code}: ${SolaDB.lastError.hint}`, 'error');
-      } else if (SolaDB.cloudConnected) {
-        showToast('Live Cloud Sync is active! All phones & desktops stay synced automatically.', 'success');
-      } else {
-        showToast('Local device storage only. Add your CLOUD_DB_CONFIG keys in index.html to sync across devices.', 'info');
+      hideSyncErrorBanner();
+      showToast('Reconnecting to Cloud Firestore...', 'info');
+      const ok = await SolaDB.connectCloud(state.inventory, state.transactions);
+      if (ok) {
+        showToast('Connected to Cloud Firestore!', 'success');
       }
     }
 
@@ -1400,13 +1460,26 @@ const EMAILJS_CONFIG = {
       const totalUnits = state.inventory.reduce((acc, item) => acc + (Number(item.totalQty) || 0), 0);
       const availableUnits = state.inventory.reduce((acc, item) => acc + (Number(item.availableQty) || 0), 0);
       const borrowedUnits = Math.max(0, totalUnits - availableUnits);
-      const activeEvents = state.transactions.filter((t) => t.status === 'active').length;
+      const now = new Date();
+      const activeTxs = state.transactions.filter((t) => t.status === 'active');
+      const activeEvents = activeTxs.length;
+      const overdueEvents = activeTxs.filter((t) => t.eventEnd && new Date(t.eventEnd) < now).length;
 
       document.getElementById('statTotalUnits').textContent = totalUnits;
       document.getElementById('statTotalTypes').textContent = `${state.inventory.length} items`;
       document.getElementById('statAvailableUnits').textContent = availableUnits;
       document.getElementById('statBorrowedUnits').textContent = borrowedUnits;
       document.getElementById('statActiveEvents').textContent = activeEvents;
+
+      const overdueBadge = document.getElementById('statOverdueBadge');
+      if (overdueBadge) {
+        if (overdueEvents > 0) {
+          overdueBadge.textContent = `${overdueEvents} OVERDUE`;
+          overdueBadge.classList.remove('hidden');
+        } else {
+          overdueBadge.classList.add('hidden');
+        }
+      }
 
       const badgeDesktop = document.getElementById('activeCheckoutsBadgeDesktop');
       const badgeMobile = document.getElementById('activeCheckoutsBadgeMobile');
@@ -1423,7 +1496,7 @@ const EMAILJS_CONFIG = {
 
     // ==================== MASTERLIST RENDERING & STOCK MANAGEMENT ====================
     function getUniqueCategories() {
-      const cats = new Set(state.inventory.map((i) => (i.category || '').trim()).filter(Boolean));
+      const cats = new Set(state.inventory.map((i) => i.category.trim()).filter(Boolean));
       return ['All', ...Array.from(cats)];
     }
 
@@ -1519,7 +1592,7 @@ const EMAILJS_CONFIG = {
           const cartEntry = state.cart.find((c) => c.equipmentId === item.id);
           const inCartQty = cartEntry ? cartEntry.qty : 0;
           const remainingCanAdd = item.availableQty - inCartQty;
-          const isOut = item.availableQty === 0;
+          const isOut = item.availableQty <= 0;
           const isMaxedInCart = !isOut && remainingCanAdd <= 0;
           const borrowedOutCount = item.totalQty - item.availableQty;
 
@@ -1535,7 +1608,7 @@ const EMAILJS_CONFIG = {
               inCartQty > 0 ? 'border-brand/70 orange-glow' : 'border-line hover:border-brand/40'
             } rounded-2xl p-4 flex flex-col justify-between transition-all">
               <div>
-                <!-- Top Row: Category Badge & Inline Stock Adjuster + Delete -->
+                <!-- Top Row: Category Badge & Inline Stock Adjuster + Edit + Delete -->
                 <div class="flex items-center justify-between gap-2 mb-2.5">
                   <span class="px-2.5 py-1 rounded-lg bg-brand/15 border border-brand/30 text-brand text-[11px] font-extrabold uppercase tracking-wider truncate">
                     ${escapeHtml(item.category)}
@@ -1559,6 +1632,17 @@ const EMAILJS_CONFIG = {
                         title="Increase total owned stock"
                       >+</button>
                     </div>
+
+                    <button
+                      type="button"
+                      onclick="openEditEquipmentModal('${escapeJsAttr(item.id)}')"
+                      title="Edit equipment details"
+                      class="p-1.5 rounded-lg text-neutral-400 hover:text-brand hover:bg-elevated transition-colors"
+                    >
+                      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                      </svg>
+                    </button>
 
                     <button
                       type="button"
@@ -1609,7 +1693,7 @@ const EMAILJS_CONFIG = {
                       ? '<span>Out of Stock</span>'
                       : isMaxedInCart
                       ? '<span>Max in Cart</span>'
-                      : '<span>+ Borrow</span>'
+                      : `<span>+ Borrow</span>`
                   }
                 </button>
               </div>
@@ -1656,11 +1740,11 @@ const EMAILJS_CONFIG = {
         showToast(`Updated "${item.name}" stock to ${item.totalQty}.`, 'success');
       } catch (err) {
         console.error('Stock update error:', err);
-        showToast('Could not save stock update to database.', 'error');
+        showToast('Could not sync stock change to cloud.', 'error');
       }
     }
 
-    // ==================== ADD & DELETE EQUIPMENT ====================
+    // ==================== ADD, EDIT & DELETE EQUIPMENT ====================
     function openAddEquipmentModal() {
       const datalist = document.getElementById('categorySuggestions');
       const cats = getUniqueCategories().filter((c) => c !== 'All');
@@ -1706,8 +1790,8 @@ const EMAILJS_CONFIG = {
         sortOrder: minSortOrder - 1,
       };
 
+      state.inventory.unshift(newItem);
       try {
-        state.inventory.unshift(newItem);
         await SolaDB.saveEquipmentItem(newItem);
         closeAddEquipmentModal();
         renderStats();
@@ -1718,6 +1802,87 @@ const EMAILJS_CONFIG = {
         console.error('Add equipment error:', err);
         showToast('Could not save new item to database.', 'error');
       }
+    }
+
+    function openEditEquipmentModal(equipmentId) {
+      const item = state.inventory.find((i) => i.id === equipmentId);
+      if (!item) return;
+
+      const datalist = document.getElementById('categorySuggestions');
+      const cats = getUniqueCategories().filter((c) => c !== 'All');
+      datalist.innerHTML = cats.map((c) => `<option value="${escapeHtml(c)}">`).join('');
+
+      const borrowedOut = item.totalQty - item.availableQty;
+      document.getElementById('editEqIdInput').value = item.id;
+      document.getElementById('editEqCategoryInput').value = item.category;
+      document.getElementById('editEqNameInput').value = item.name;
+      const qtyInput = document.getElementById('editEqQtyInput');
+      qtyInput.value = item.totalQty;
+      qtyInput.min = Math.max(1, borrowedOut);
+
+      document.getElementById('editEqBorrowedHint').textContent =
+        borrowedOut > 0
+          ? `${borrowedOut} unit(s) currently out on shoot (minimum total quantity: ${borrowedOut}).`
+          : 'All units currently available in storage.';
+
+      const modal = document.getElementById('editEquipmentModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      setTimeout(() => document.getElementById('editEqNameInput').focus(), 50);
+    }
+
+    function closeEditEquipmentModal() {
+      const modal = document.getElementById('editEquipmentModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    async function handleEditEquipmentSubmit(event) {
+      event.preventDefault();
+      const id = document.getElementById('editEqIdInput').value;
+      const category = document.getElementById('editEqCategoryInput').value.trim();
+      const name = document.getElementById('editEqNameInput').value.trim();
+      const newTotalQty = parseInt(document.getElementById('editEqQtyInput').value, 10);
+
+      const item = state.inventory.find((i) => i.id === id);
+      if (!item) return;
+
+      const borrowedOut = item.totalQty - item.availableQty;
+      if (!category || !name || isNaN(newTotalQty) || newTotalQty < Math.max(1, borrowedOut)) {
+        showToast(`Quantity must be at least ${Math.max(1, borrowedOut)}.`, 'error');
+        return;
+      }
+
+      item.category = category;
+      item.name = name;
+      item.totalQty = newTotalQty;
+      item.availableQty = newTotalQty - borrowedOut;
+
+      reconcileCartWithStock();
+      try {
+        await SolaDB.saveEquipmentItem(item);
+        closeEditEquipmentModal();
+        renderStats();
+        renderCategoryPills();
+        renderInventory();
+        renderCart();
+        showToast(`Updated "${name}" in database.`, 'success');
+      } catch (err) {
+        console.error('Edit equipment error:', err);
+        showToast('Could not update equipment in database.', 'error');
+      }
+    }
+
+    function openSetupGuideModal() {
+      const modal = document.getElementById('setupGuideModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeSetupGuideModal() {
+      const modal = document.getElementById('setupGuideModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
     }
 
     function promptDeleteEquipment(equipmentId) {
@@ -1732,21 +1897,16 @@ const EMAILJS_CONFIG = {
 
       openConfirmDialog(
         'Delete Equipment',
-        `Remove "${item.name}" (${item.category}) from the database?`,
+        `Remove "${item.name}" (${item.category}) from the database across all synced devices?`,
         async () => {
-          try {
-            state.inventory = state.inventory.filter((i) => i.id !== equipmentId);
-            state.cart = state.cart.filter((c) => c.equipmentId !== equipmentId);
-            await SolaDB.deleteEquipmentItem(equipmentId);
-            renderStats();
-            renderCategoryPills();
-            renderInventory();
-            renderCart();
-            showToast(`Deleted "${item.name}".`, 'info');
-          } catch (err) {
-            console.error('Delete error:', err);
-            showToast('Failed to delete equipment from database.', 'error');
-          }
+          state.inventory = state.inventory.filter((i) => i.id !== equipmentId);
+          state.cart = state.cart.filter((c) => c.equipmentId !== equipmentId);
+          await SolaDB.deleteEquipmentItem(equipmentId);
+          renderStats();
+          renderCategoryPills();
+          renderInventory();
+          renderCart();
+          showToast(`Deleted "${item.name}".`, 'info');
         }
       );
     }
@@ -2004,11 +2164,6 @@ const EMAILJS_CONFIG = {
       }
     }
 
-    /**
-     * Compresses an uploaded image via HTML5 Canvas:
-     * - receiptUrl: max 640px width, JPEG 0.65 quality (crisp & compact for cloud DB)
-     * - emailUrl: max 260px width, JPEG 0.45 quality (safe for EmailJS variable limits)
-     */
     function compressImageFile(file) {
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
@@ -2017,8 +2172,8 @@ const EMAILJS_CONFIG = {
           const img = new Image();
           img.onerror = () => reject(new Error('Invalid image'));
           img.onload = () => {
-            const receiptUrl = resizeCanvasToJpeg(img, 640, 0.65);
-            const emailUrl = resizeCanvasToJpeg(img, 260, 0.45);
+            const receiptUrl = resizeCanvasToJpeg(img, 720, 0.7);
+            const emailUrl = resizeCanvasToJpeg(img, 260, 0.5);
             const sizeKb = Math.round((receiptUrl.length * 3) / 4 / 1024);
             resolve({ receiptUrl, emailUrl, sizeKb });
           };
@@ -2115,7 +2270,7 @@ const EMAILJS_CONFIG = {
           hour: 'numeric',
           minute: '2-digit',
         });
-      } catch {
+      } catch (e) {
         return isoString;
       }
     }
@@ -2130,19 +2285,17 @@ const EMAILJS_CONFIG = {
         if (hrs === 0) return `${mins}m`;
         if (mins === 0) return `${hrs}h`;
         return `${hrs}h ${mins}m`;
-      } catch {
+      } catch (e) {
         return '';
       }
     }
 
     async function submitCheckout() {
-      // 1. Validate Borrow Cart
       if (state.cart.length === 0) {
         showToast('Add at least 1 equipment item to your Borrow Cart.', 'error');
         return;
       }
 
-      // 2. Validate Borrower Full Name & Email Address
       const borrowerName = document.getElementById('borrowerNameInput').value.trim();
       const borrowerEmail = document.getElementById('borrowerEmailInput').value.trim();
 
@@ -2158,7 +2311,6 @@ const EMAILJS_CONFIG = {
         return;
       }
 
-      // 3. Validate Event Start & End Date/Time
       const eventStart = document.getElementById('eventStartInput').value;
       const eventEnd = document.getElementById('eventEndInput').value;
 
@@ -2172,7 +2324,6 @@ const EMAILJS_CONFIG = {
         return;
       }
 
-      // 4. Validate Crew Members
       const validCrew = state.crewMembers
         .map((m) => ({ name: m.name.trim(), gearNote: m.gearNote.trim() }))
         .filter((m) => m.name.length > 0);
@@ -2182,13 +2333,11 @@ const EMAILJS_CONFIG = {
         return;
       }
 
-      // 5. Validate Photo Evidence (1 to 5 photos)
       if (state.attachedPhotos.length < 1 || state.attachedPhotos.length > 5) {
         showToast('Please attach 1 to 5 photo evidences before confirming.', 'error');
         return;
       }
 
-      // 6. Verify Live Stock Availability
       for (const cartEntry of state.cart) {
         const eq = state.inventory.find((i) => i.id === cartEntry.equipmentId);
         if (!eq || eq.availableQty < cartEntry.qty) {
@@ -2200,7 +2349,6 @@ const EMAILJS_CONFIG = {
       setCheckoutLoading(true);
 
       try {
-        // Deduct borrowed quantities & sync each updated equipment item to DB
         const borrowedItemsSnapshot = [];
         for (const cartEntry of state.cart) {
           const eq = state.inventory.find((i) => i.id === cartEntry.equipmentId);
@@ -2240,20 +2388,19 @@ const EMAILJS_CONFIG = {
           })),
           status: 'active',
           returnedAt: null,
-          emailStatus: 'pending', // 'sent' | 'failed' | 'unconfigured'
+          returnCondition: '',
+          returnPhotos: [],
+          emailStatus: 'pending',
           emailError: '',
         };
 
-        // Send Email Confirmation Directly to Borrower via EmailJS
         const emailResult = await sendBorrowerReceiptEmail(txRecord);
         txRecord.emailStatus = emailResult.status;
         txRecord.emailError = emailResult.error || '';
 
-        // Save Transaction to Cloud Database (and local offline mirror)
         state.transactions.unshift(txRecord);
         await SolaDB.saveTransactionRecord(txRecord);
 
-        // Reset Borrow Cart & Checkout Form
         state.cart = [];
         document.getElementById('borrowerNameInput').value = '';
         document.getElementById('borrowerEmailInput').value = '';
@@ -2267,9 +2414,9 @@ const EMAILJS_CONFIG = {
         openReceiptModal(receiptId);
 
         if (txRecord.emailStatus === 'sent') {
-          showToast(`Synced to DB & emailed receipt to ${borrowerEmail}!`, 'success');
+          showToast(`Saved to DB & emailed receipt to ${borrowerEmail}!`, 'success');
         } else if (txRecord.emailStatus === 'unconfigured') {
-          showToast(`Saved to DB (${receiptId}). Set EMAILJS_CONFIG in code to email borrowers.`, 'info');
+          showToast(`Saved to DB (${receiptId}). Set EMAILJS_CONFIG in code to send live emails.`, 'info');
         } else {
           showToast(`Saved to DB, but email failed: ${txRecord.emailError}`, 'error');
         }
@@ -2291,7 +2438,7 @@ const EMAILJS_CONFIG = {
       if (isLoading) {
         icon.classList.add('hidden');
         spinner.classList.remove('hidden');
-        text.textContent = 'Syncing DB & Emailing Borrower...';
+        text.textContent = 'Saving & Emailing Borrower...';
       } else {
         icon.classList.remove('hidden');
         spinner.classList.add('hidden');
@@ -2299,9 +2446,6 @@ const EMAILJS_CONFIG = {
       }
     }
 
-    /**
-     * Dispatches receipt email to `txRecord.borrowerEmail` using code-only `EMAILJS_CONFIG`
-     */
     async function sendBorrowerReceiptEmail(txRecord) {
       if (!isEmailJsConfiguredInCode()) {
         return {
@@ -2310,7 +2454,7 @@ const EMAILJS_CONFIG = {
         };
       }
 
-      if (typeof window.emailjs === 'undefined') {
+      if (typeof emailjs === 'undefined') {
         return {
           status: 'failed',
           error: 'EmailJS SDK failed to load (check internet connection).',
@@ -2360,12 +2504,11 @@ const EMAILJS_CONFIG = {
       };
 
       try {
-        window.emailjs.init({ publicKey: EMAILJS_CONFIG.PUBLIC_KEY });
-        await window.emailjs.send(EMAILJS_CONFIG.SERVICE_ID, EMAILJS_CONFIG.TEMPLATE_ID, templateParams);
+        emailjs.init({ publicKey: EMAILJS_CONFIG.PUBLIC_KEY });
+        await emailjs.send(EMAILJS_CONFIG.SERVICE_ID, EMAILJS_CONFIG.TEMPLATE_ID, templateParams);
         return { status: 'sent' };
       } catch (err) {
         const errMsg = (err && (err.text || err.message)) || 'EmailJS send failed';
-        // Fallback if combined photo base64 strings exceed EmailJS's 50KB dynamic variable cap
         if (errMsg.toLowerCase().includes('size') || errMsg.toLowerCase().includes('large') || err.status === 413) {
           try {
             const compactParams = {
@@ -2376,7 +2519,7 @@ const EMAILJS_CONFIG = {
               photo_4: '',
               photo_5: '',
             };
-            await window.emailjs.send(EMAILJS_CONFIG.SERVICE_ID, EMAILJS_CONFIG.TEMPLATE_ID, compactParams);
+            await emailjs.send(EMAILJS_CONFIG.SERVICE_ID, EMAILJS_CONFIG.TEMPLATE_ID, compactParams);
             return { status: 'sent' };
           } catch (retryErr) {
             return { status: 'failed', error: retryErr.text || retryErr.message || errMsg };
@@ -2445,13 +2588,14 @@ const EMAILJS_CONFIG = {
       }
 
       const duration = calculateDurationLabel(tx.eventStart, tx.eventEnd);
+      const isOverdue = tx.status === 'active' && tx.eventEnd && new Date(tx.eventEnd) < new Date();
       const area = document.getElementById('printableReceiptArea');
 
       area.innerHTML = `
         <!-- Receipt Header -->
         <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4 border-b border-line pb-5">
           <div>
-            <div class="flex items-center gap-2 flex-wrap">
+            <div class="flex items-center gap-2">
               <span class="px-2.5 py-0.5 rounded bg-brand text-black font-extrabold text-xs tracking-wider">SOLA MEDIA PRODUCTIONS</span>
               <span class="text-xs font-mono text-neutral-400">EQUIPMENT BORROW RECEIPT</span>
             </div>
@@ -2463,10 +2607,12 @@ const EMAILJS_CONFIG = {
           <div class="sm:text-right">
             <span class="inline-block px-3 py-1 rounded-lg font-mono text-xs font-extrabold ${
               tx.status === 'active'
-                ? 'bg-brand/15 text-brand border border-brand/40'
+                ? isOverdue
+                  ? 'bg-red-500/15 text-red-400 border border-red-500/40'
+                  : 'bg-brand/15 text-brand border border-brand/40'
                 : 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/40'
             }">
-              ${tx.status === 'active' ? 'OUT / ACTIVE' : 'RETURNED'}
+              ${tx.status === 'active' ? (isOverdue ? 'OUT / OVERDUE' : 'OUT / ACTIVE') : 'RETURNED'}
             </span>
             <p class="font-mono text-sm font-bold text-white mt-1.5">${escapeHtml(tx.receiptId)}</p>
             ${
@@ -2540,10 +2686,10 @@ const EMAILJS_CONFIG = {
           </div>
         </div>
 
-        <!-- Photo Evidence Gallery -->
+        <!-- Checkout Photo Evidence Gallery -->
         <div>
           <h4 class="text-xs font-extrabold uppercase tracking-wider text-brand mb-2">
-            Photo Evidence (${tx.photos.length} Attached)
+            Checkout Photo Evidence (${tx.photos.length} Attached)
           </h4>
           <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
             ${tx.photos
@@ -2562,6 +2708,41 @@ const EMAILJS_CONFIG = {
               .join('')}
           </div>
         </div>
+
+        ${
+          tx.status === 'returned' && (tx.returnCondition || (tx.returnPhotos && tx.returnPhotos.length > 0))
+            ? `
+          <div class="border-t border-line pt-5 space-y-3">
+            <h4 class="text-xs font-extrabold uppercase tracking-wider text-emerald-400">Return Inspection Summary</h4>
+            ${
+              tx.returnCondition
+                ? `<p class="text-xs text-neutral-300 bg-void border border-line rounded-xl p-3">${escapeHtml(tx.returnCondition)}</p>`
+                : ''
+            }
+            ${
+              tx.returnPhotos && tx.returnPhotos.length > 0
+                ? `<div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                    ${tx.returnPhotos
+                      .map(
+                        (rp, idx) => `
+                      <div class="rounded-xl overflow-hidden border border-line bg-void aspect-video">
+                        <img
+                          src="${rp.dataUrl}"
+                          alt="Return Photo ${idx + 1}"
+                          onclick="openLightbox('${rp.dataUrl}', '${escapeJsAttr(tx.receiptId)} - Return Photo #${idx + 1}')"
+                          class="w-full h-full object-cover cursor-zoom-in"
+                        />
+                      </div>
+                    `
+                      )
+                      .join('')}
+                  </div>`
+                : ''
+            }
+          </div>
+        `
+            : ''
+        }
       `;
 
       const modal = document.getElementById('receiptModal');
@@ -2597,7 +2778,7 @@ const EMAILJS_CONFIG = {
       copyTextToClipboard(text, 'Receipt summary copied to clipboard!');
     }
 
-    // ==================== TRANSACTIONS DATABASE VIEW & RETURN FLOW ====================
+    // ==================== TRANSACTIONS DATABASE VIEW & RETURN INSPECTION ====================
     function setTransactionFilter(filter) {
       state.txFilter = filter;
       const buttons = {
@@ -2647,9 +2828,10 @@ const EMAILJS_CONFIG = {
       container.innerHTML = filtered
         .map((tx) => {
           const isActive = tx.status === 'active';
+          const isOverdue = isActive && tx.eventEnd && new Date(tx.eventEnd) < new Date();
           return `
             <div class="bg-surface border ${
-              isActive ? 'border-brand/40' : 'border-line'
+              isOverdue ? 'border-red-500/50' : isActive ? 'border-brand/40' : 'border-line'
             } rounded-2xl p-4 sm:p-5 space-y-4">
               <!-- Top Header Row -->
               <div class="flex flex-col md:flex-row md:items-start justify-between gap-3">
@@ -2657,11 +2839,13 @@ const EMAILJS_CONFIG = {
                   <div class="flex flex-wrap items-center gap-2">
                     <span class="font-mono text-xs font-extrabold text-brand">${escapeHtml(tx.receiptId)}</span>
                     <span class="px-2 py-0.5 rounded-md text-[11px] font-extrabold ${
-                      isActive
+                      isOverdue
+                        ? 'bg-red-500/15 text-red-400 border border-red-500/40'
+                        : isActive
                         ? 'bg-brand/15 text-brand border border-brand/30'
                         : 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
                     }">
-                      ${isActive ? 'OUT / ACTIVE' : 'RETURNED'}
+                      ${isOverdue ? 'OVERDUE' : isActive ? 'OUT / ACTIVE' : 'RETURNED'}
                     </span>
                     ${
                       tx.emailStatus === 'sent'
@@ -2694,7 +2878,7 @@ const EMAILJS_CONFIG = {
                     isActive
                       ? `<button
                           type="button"
-                          onclick="promptMarkReturned('${escapeJsAttr(tx.receiptId)}')"
+                          onclick="openReturnModal('${escapeJsAttr(tx.receiptId)}')"
                           class="px-3.5 py-2 rounded-xl bg-brand hover:bg-brand-hover text-black text-xs font-extrabold transition-colors"
                         >
                           Mark Returned
@@ -2765,37 +2949,126 @@ const EMAILJS_CONFIG = {
         .join('');
     }
 
-    function promptMarkReturned(receiptId) {
+    function openReturnModal(receiptId) {
       const tx = state.transactions.find((t) => t.receiptId === receiptId);
       if (!tx || tx.status !== 'active') return;
 
-      openConfirmDialog(
-        'Mark Equipment Returned',
-        `Confirm return of all ${tx.totalUnits} unit(s) borrowed by ${tx.borrowerName} (${tx.receiptId})? Available stock will be restored across all synced devices immediately.`,
-        async () => {
-          try {
-            for (const borrowed of tx.items) {
-              const eq = state.inventory.find((i) => i.id === borrowed.equipmentId);
-              if (eq) {
-                eq.availableQty = Math.min(eq.totalQty, eq.availableQty + borrowed.qty);
-                await SolaDB.saveEquipmentItem(eq);
-              }
-            }
+      state.returnPhotos = [];
+      document.getElementById('returnReceiptIdInput').value = receiptId;
+      document.getElementById('returnModalSubtitle').textContent = `${tx.receiptId} • ${tx.borrowerName}`;
+      document.getElementById('returnConditionInput').value = '';
+      renderReturnPhotoPreviews();
 
-            tx.status = 'returned';
-            tx.returnedAt = new Date().toISOString();
-            await SolaDB.saveTransactionRecord(tx);
+      document.getElementById('returnItemsChecklist').innerHTML = tx.items
+        .map(
+          (it) => `
+          <div class="px-3 py-2 rounded-xl bg-void border border-line flex items-center justify-between text-xs">
+            <span class="text-white font-semibold">${escapeHtml(it.name)} <span class="text-neutral-400">(${escapeHtml(it.category)})</span></span>
+            <span class="font-mono font-extrabold text-brand">x${it.qty}</span>
+          </div>
+        `
+        )
+        .join('');
 
-            renderStats();
-            renderInventory();
-            renderTransactions();
-            showToast(`Returned gear from ${tx.receiptId} to available stock!`, 'success');
-          } catch (err) {
-            console.error('Return gear error:', err);
-            showToast('Failed to update return status in database.', 'error');
+      const modal = document.getElementById('returnEquipmentModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeReturnModal() {
+      const modal = document.getElementById('returnEquipmentModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    async function handleReturnPhotoUpload(event) {
+      const files = Array.from(event.target.files || []);
+      event.target.value = '';
+      if (files.length === 0) return;
+
+      const remaining = 3 - state.returnPhotos.length;
+      if (remaining <= 0) {
+        showToast('Maximum of 3 return photos allowed.', 'info');
+        return;
+      }
+
+      for (const file of files.slice(0, remaining)) {
+        if (!file.type.startsWith('image/')) continue;
+        const compressed = await compressImageFile(file);
+        state.returnPhotos.push({
+          id: 'rphoto_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          name: file.name,
+          dataUrl: compressed.receiptUrl,
+          sizeKb: compressed.sizeKb,
+        });
+      }
+      renderReturnPhotoPreviews();
+    }
+
+    function removeReturnPhoto(photoId) {
+      state.returnPhotos = state.returnPhotos.filter((p) => p.id !== photoId);
+      renderReturnPhotoPreviews();
+    }
+
+    function renderReturnPhotoPreviews() {
+      document.getElementById('returnPhotoCountBadge').textContent = `${state.returnPhotos.length} / 3`;
+      document.getElementById('returnPhotoPreviewGrid').innerHTML = state.returnPhotos
+        .map(
+          (p, idx) => `
+          <div class="relative aspect-video rounded-xl overflow-hidden bg-void border border-line">
+            <img src="${p.dataUrl}" alt="Return ${idx + 1}" class="w-full h-full object-cover" />
+            <button
+              type="button"
+              onclick="removeReturnPhoto('${escapeJsAttr(p.id)}')"
+              class="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/80 hover:bg-red-600 text-white text-[10px] font-bold flex items-center justify-center"
+            >✕</button>
+          </div>
+        `
+        )
+        .join('');
+    }
+
+    async function submitEquipmentReturn(event) {
+      event.preventDefault();
+      const receiptId = document.getElementById('returnReceiptIdInput').value;
+      const tx = state.transactions.find((t) => t.receiptId === receiptId);
+      if (!tx || tx.status !== 'active') return;
+
+      const btn = document.getElementById('confirmReturnBtn');
+      btn.disabled = true;
+      btn.textContent = 'Restoring Stock...';
+
+      try {
+        for (const borrowed of tx.items) {
+          const eq = state.inventory.find((i) => i.id === borrowed.equipmentId);
+          if (eq) {
+            eq.availableQty = Math.min(eq.totalQty, eq.availableQty + borrowed.qty);
+            await SolaDB.saveEquipmentItem(eq);
           }
         }
-      );
+
+        tx.status = 'returned';
+        tx.returnedAt = new Date().toISOString();
+        tx.returnCondition = document.getElementById('returnConditionInput').value.trim();
+        tx.returnPhotos = state.returnPhotos.map((p) => ({
+          name: p.name,
+          dataUrl: p.dataUrl,
+        }));
+
+        await SolaDB.saveTransactionRecord(tx);
+
+        closeReturnModal();
+        renderStats();
+        renderInventory();
+        renderTransactions();
+        showToast(`Returned gear from ${tx.receiptId} to available stock!`, 'success');
+      } catch (err) {
+        console.error('Return gear error:', err);
+        showToast('Failed to update return status in database.', 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Confirm Return & Restore Stock';
+      }
     }
 
     // ==================== JSON DATABASE BACKUP EXPORT & IMPORT ====================
@@ -2810,7 +3083,7 @@ const EMAILJS_CONFIG = {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `sola-media-productions-db-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.download = `sola-media-productions-db-${new Date().toISOString().slice(0, 10)}.json`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -2822,58 +3095,61 @@ const EMAILJS_CONFIG = {
       document.getElementById('importDbFileInput').click();
     }
 
-    function handleImportDbFile(event) {
-      const file = event.target.files?.[0];
+    async function handleImportDbFile(event) {
+      const file = event.target.files && event.target.files[0];
       event.target.value = '';
       if (!file) return;
 
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        try {
-          const parsed = JSON.parse(e.target.result);
-          if (!Array.isArray(parsed.equipment) || !Array.isArray(parsed.transactions)) {
-            showToast('Invalid backup file format.', 'error');
-            return;
-          }
+      try {
+        const text = await file.text();
+        const parsed = JSON.parse(text);
 
-          openConfirmDialog(
-            'Import Database Backup',
-            `Merge ${parsed.equipment.length} equipment item(s) and ${parsed.transactions.length} transaction(s) from "${file.name}" into your database?`,
-            async () => {
-              try {
-                for (const eq of parsed.equipment) {
-                  if (!eq.id) continue;
-                  await SolaDB.saveEquipmentItem(eq);
-                  const idx = state.inventory.findIndex((i) => i.id === eq.id);
-                  if (idx >= 0) state.inventory[idx] = eq;
-                  else state.inventory.push(eq);
-                }
-
-                for (const tx of parsed.transactions) {
-                  if (!tx.receiptId) continue;
-                  await SolaDB.saveTransactionRecord(tx);
-                  const idx = state.transactions.findIndex((t) => t.receiptId === tx.receiptId);
-                  if (idx >= 0) state.transactions[idx] = tx;
-                  else state.transactions.push(tx);
-                }
-
-                state.inventory.sort((a, b) => (a.sortOrder ?? -1) - (b.sortOrder ?? -1));
-                state.transactions.sort((a, b) => new Date(b.checkoutDate) - new Date(a.checkoutDate));
-
-                reconcileCartWithStock();
-                renderAll();
-                showToast('Database backup imported & synced successfully!', 'success');
-              } catch (err) {
-                console.error('Import error:', err);
-                showToast('Error writing imported data to database.', 'error');
-              }
-            }
-          );
-        } catch {
-          showToast('Could not read JSON file. Please select a valid backup.', 'error');
+        if (!parsed || (!Array.isArray(parsed.equipment) && !Array.isArray(parsed.transactions))) {
+          showToast('Invalid SOLA database backup file.', 'error');
+          return;
         }
-      };
-      reader.readAsText(file);
+
+        let importedEq = 0;
+        let importedTx = 0;
+
+        if (Array.isArray(parsed.equipment)) {
+          for (const item of parsed.equipment) {
+            if (item && item.id && item.name) {
+              const idx = state.inventory.findIndex((i) => i.id === item.id);
+              if (idx >= 0) {
+                state.inventory[idx] = item;
+              } else {
+                state.inventory.push(item);
+              }
+              await SolaDB.saveEquipmentItem(item);
+              importedEq++;
+            }
+          }
+        }
+
+        if (Array.isArray(parsed.transactions)) {
+          for (const tx of parsed.transactions) {
+            if (tx && tx.receiptId && tx.borrowerName) {
+              const idx = state.transactions.findIndex((t) => t.receiptId === tx.receiptId);
+              if (idx >= 0) {
+                state.transactions[idx] = tx;
+              } else {
+                state.transactions.unshift(tx);
+              }
+              await SolaDB.saveTransactionRecord(tx);
+              importedTx++;
+            }
+          }
+        }
+
+        state.transactions.sort((a, b) => new Date(b.checkoutDate) - new Date(a.checkoutDate));
+        reconcileCartWithStock();
+        renderAll();
+        showToast(`Imported ${importedEq} gear items & ${importedTx} transactions!`, 'success');
+      } catch (err) {
+        console.error('Import DB error:', err);
+        showToast('Could not read the selected JSON backup file.', 'error');
+      }
     }
 
     // ==================== CUSTOM CONFIRM DIALOG & LIGHTBOX ====================
@@ -2915,7 +3191,27 @@ const EMAILJS_CONFIG = {
       modal.classList.remove('flex');
     }
 
-    // ==================== UTILITIES ====================
+    // ==================== UTILITIES & RENDER ORCHESTRATION ====================
+    function reconcileCartWithStock() {
+      state.cart = state.cart
+        .map((c) => {
+          const eq = state.inventory.find((i) => i.id === c.equipmentId);
+          if (!eq || eq.availableQty <= 0) return null;
+          return { equipmentId: c.equipmentId, qty: Math.min(c.qty, eq.availableQty) };
+        })
+        .filter(Boolean);
+    }
+
+    function renderAll() {
+      renderStats();
+      renderCategoryPills();
+      renderInventory();
+      renderCart();
+      renderCrewRows();
+      renderPhotoPreviews();
+      renderTransactions();
+    }
+
     function copyTextToClipboard(text, successMessage) {
       try {
         const textarea = document.createElement('textarea');
@@ -2927,7 +3223,7 @@ const EMAILJS_CONFIG = {
         document.execCommand('copy');
         document.body.removeChild(textarea);
         showToast(successMessage, 'success');
-      } catch {
+      } catch (err) {
         showToast('Unable to copy text in this browser context.', 'error');
       }
     }
@@ -2943,7 +3239,8 @@ const EMAILJS_CONFIG = {
     }
 
     function escapeJsAttr(str) {
-      return escapeHtml(str).replace(/\\/g, '\\\\');
+      if (str === null || str === undefined) return '';
+      return String(str).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
     }
 
     function showToast(message, type = 'info') {
@@ -2975,23 +3272,28 @@ const EMAILJS_CONFIG = {
         toast.style.opacity = '0';
         toast.style.transform = 'translateY(-6px)';
         setTimeout(() => toast.remove(), 300);
-      }, 3500);
+      }, 3600);
     }
 
-    // Expose interactive handlers to inline HTML events
+    // Expose interactive handlers globally for inline HTML attributes
     Object.assign(window, {
       switchMainTab,
-      showDbStatusInfo,
-      retryCloudSync,
-      exportDatabaseJson,
       triggerImportDb,
       handleImportDbFile,
+      exportDatabaseJson,
+      copyFirestoreRules,
+      retryCloudSync,
       toggleCartDrawer,
-      renderInventory,
       clearSearch,
+      renderInventory,
       openAddEquipmentModal,
       closeAddEquipmentModal,
       handleAddEquipmentSubmit,
+      openEditEquipmentModal,
+      closeEditEquipmentModal,
+      handleEditEquipmentSubmit,
+      openSetupGuideModal,
+      closeSetupGuideModal,
       selectCategory,
       resetFilters,
       adjustItemStock,
@@ -3014,18 +3316,45 @@ const EMAILJS_CONFIG = {
       copyReceiptSummary,
       setTransactionFilter,
       renderTransactions,
-      promptMarkReturned,
+      openReturnModal,
+      closeReturnModal,
+      handleReturnPhotoUpload,
+      removeReturnPhoto,
+      submitEquipmentReturn,
       closeConfirmDialog,
       openLightbox,
       closeLightbox,
     });
 
     // Boot application once DOM is ready
-    if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', bootstrapApp);
-    } else {
-      bootstrapApp();
-    }
+    window.addEventListener('DOMContentLoaded', async () => {
+      try {
+        const loaded = await SolaDB.init(
+          (syncedEquipment) => {
+            state.inventory = syncedEquipment;
+            reconcileCartWithStock();
+            renderStats();
+            renderCategoryPills();
+            renderInventory();
+            renderCart();
+          },
+          (syncedTransactions) => {
+            state.transactions = syncedTransactions;
+            renderStats();
+            renderTransactions();
+          }
+        );
+
+        state.inventory = loaded.equipment;
+        state.transactions = loaded.transactions;
+      } catch (err) {
+        console.error('Startup DB error:', err);
+        state.inventory = DEFAULT_MASTERLIST.map((item, idx) => ({ ...item, sortOrder: idx }));
+        updateDbStatusBadge('local');
+      }
+
+      renderAll();
+    });
   </script>
 </body>
 </html>
