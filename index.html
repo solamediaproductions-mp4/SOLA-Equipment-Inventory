@@ -847,6 +847,30 @@
       </div>
 
       <div class="p-5 space-y-4 text-xs text-neutral-300 leading-relaxed max-h-[78vh] overflow-y-auto">
+        <!-- Live Connection Status Card -->
+        <div class="p-3.5 rounded-xl bg-void border border-brand/40 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <p class="font-extrabold text-brand uppercase tracking-wider">Live Connection Diagnostics</p>
+            <button type="button" onclick="retryCloudSync()" class="px-2.5 py-1 rounded bg-brand hover:bg-brand-hover text-[11px] font-extrabold text-black">
+              Test / Reconnect
+            </button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1 font-mono text-[11px]">
+            <div class="p-2 rounded-lg bg-surface border border-line">
+              <span class="block text-[10px] text-neutral-400">FIREBASE PROJECT</span>
+              <strong id="diagProjectId" class="text-white">Checking...</strong>
+            </div>
+            <div class="p-2 rounded-lg bg-surface border border-line">
+              <span class="block text-[10px] text-neutral-400">SYNC STATUS</span>
+              <strong id="diagConnectionState" class="text-brand">Checking...</strong>
+            </div>
+            <div class="p-2 rounded-lg bg-surface border border-line">
+              <span class="block text-[10px] text-neutral-400">SESSION UID</span>
+              <strong id="diagAuthUid" class="text-neutral-300 truncate block">—</strong>
+            </div>
+          </div>
+        </div>
+
         <div class="p-3.5 rounded-xl bg-void border border-line space-y-2">
           <div class="flex items-center justify-between">
             <p class="font-extrabold text-brand uppercase tracking-wider">1. Multi-Device Cloud Database (Firebase)</p>
@@ -948,7 +972,7 @@
 
   <!-- ==================== MAIN APPLICATION & CLOUD DATABASE SCRIPT ==================== -->
   <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { initializeApp, getApps, getApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
     import {
       initializeFirestore,
@@ -1058,9 +1082,9 @@
         if (
           CLOUD_DB_CONFIG &&
           CLOUD_DB_CONFIG.apiKey &&
-          CLOUD_DB_CONFIG.apiKey !== 'AIzaSyBOq0rz4CdfW7GOrr49k4L9b3hlspZZpgo' &&
+          CLOUD_DB_CONFIG.apiKey !== 'YOUR_FIREBASE_API_KEY' &&
           CLOUD_DB_CONFIG.projectId &&
-          CLOUD_DB_CONFIG.projectId !== 'solainventory'
+          CLOUD_DB_CONFIG.projectId !== 'YOUR_PROJECT_ID'
         ) {
           return CLOUD_DB_CONFIG;
         }
@@ -1086,22 +1110,26 @@
       },
 
       openIndexedDB() {
-        return new Promise((resolve, reject) => {
-          const req = indexedDB.open(this.IDB_NAME, this.IDB_VERSION);
-          req.onupgradeneeded = (e) => {
-            const db = e.target.result;
-            if (!db.objectStoreNames.contains('equipment')) {
-              db.createObjectStore('equipment', { keyPath: 'id' });
-            }
-            if (!db.objectStoreNames.contains('transactions')) {
-              db.createObjectStore('transactions', { keyPath: 'receiptId' });
-            }
-          };
-          req.onsuccess = (e) => {
-            this.idb = e.target.result;
-            resolve(this.idb);
-          };
-          req.onerror = (e) => reject(e.target.error);
+        return new Promise((resolve) => {
+          try {
+            const req = indexedDB.open(this.IDB_NAME, this.IDB_VERSION);
+            req.onupgradeneeded = (e) => {
+              const db = e.target.result;
+              if (!db.objectStoreNames.contains('equipment')) {
+                db.createObjectStore('equipment', { keyPath: 'id' });
+              }
+              if (!db.objectStoreNames.contains('transactions')) {
+                db.createObjectStore('transactions', { keyPath: 'receiptId' });
+              }
+            };
+            req.onsuccess = (e) => {
+              this.idb = e.target.result;
+              resolve(this.idb);
+            };
+            req.onerror = () => resolve(null);
+          } catch (err) {
+            resolve(null);
+          }
         });
       },
 
@@ -1173,12 +1201,14 @@
         updateDbStatusBadge('connecting');
 
         try {
-          const app = initializeApp(fbConfig);
+          const app = getApps().length > 0 ? getApp() : initializeApp(fbConfig);
           const auth = getAuth(app);
           // Auto-detect long-polling ensures reliable connections across mobile & restricted networks
-          this.firestore = initializeFirestore(app, {
-            experimentalAutoDetectLongPolling: true,
-          });
+          if (!this.firestore) {
+            this.firestore = initializeFirestore(app, {
+              experimentalAutoDetectLongPolling: true,
+            });
+          }
 
           if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
             const cred = await signInWithCustomToken(auth, __initial_auth_token);
@@ -1363,6 +1393,31 @@
         text.textContent = 'DB: SYNC ERROR';
         badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-elevated border border-red-500/40 text-[10px] font-mono font-bold text-red-400';
       }
+      updateDiagnosticsPanel();
+    }
+
+    function updateDiagnosticsPanel() {
+      const projEl = document.getElementById('diagProjectId');
+      const stateEl = document.getElementById('diagConnectionState');
+      const uidEl = document.getElementById('diagAuthUid');
+      if (!projEl || !stateEl || !uidEl) return;
+
+      const cfg = SolaDB.resolveFirebaseConfig();
+      projEl.textContent = cfg ? cfg.projectId : 'Not Configured';
+
+      if (SolaDB.cloudEnabled && SolaDB.user) {
+        stateEl.textContent = 'CONNECTED (LIVE)';
+        stateEl.className = 'text-emerald-400';
+        uidEl.textContent = SolaDB.user.uid.slice(0, 12) + '...';
+      } else if (!cfg) {
+        stateEl.textContent = 'LOCAL ONLY (NO KEYS)';
+        stateEl.className = 'text-amber-300';
+        uidEl.textContent = 'None';
+      } else {
+        stateEl.textContent = 'DISCONNECTED';
+        stateEl.className = 'text-red-400';
+        uidEl.textContent = 'None';
+      }
     }
 
     function showSyncErrorBanner(err) {
@@ -1372,28 +1427,22 @@
       if (!banner || !codeBadge || !detailText) return;
 
       const code = (err && err.code) || 'sync-error';
-      const rawMsg = (err && err.message) || 'Could not reach Cloud Firestore.';
-      const currentHost = window.location.hostname || 'this domain';
-      codeBadge.textContent = code;
+      const rawMsg = (err && err.message) || 'Unable to connect to Cloud Firestore.';
+      const host = window.location.hostname || 'your hosting domain';
 
-      let guidance = rawMsg;
-      if (code === 'permission-denied' || rawMsg.toLowerCase().includes('permission')) {
-        guidance =
-          'Firestore security rules blocked access. Open Firebase Console → Cloud Firestore → Rules, click "Copy Rules" on the right, paste them, and click Publish.';
-      } else if (code === 'auth/operation-not-allowed' || code === 'auth/admin-restricted-operation') {
-        guidance =
-          'Anonymous sign-in is disabled. Open Firebase Console → Authentication → Sign-in method → Anonymous, toggle Enable on, and click Save.';
-      } else if (code === 'auth/configuration-not-found') {
-        guidance =
-          'Firebase Authentication is not initialized yet. Open Firebase Console → Authentication, click "Get started", and enable Anonymous sign-in.';
+      let friendlyHelp = rawMsg;
+      if (code === 'permission-denied') {
+        friendlyHelp =
+          'Firestore Security Rules blocked access. Click "Copy Rules", open Firebase Console → Cloud Firestore → Rules, paste, and click Publish.';
+      } else if (code === 'auth/operation-not-allowed' || code === 'auth/configuration-not-found') {
+        friendlyHelp =
+          'Anonymous Sign-In is disabled. Open Firebase Console → Authentication → Sign-in method, enable Anonymous, and click Save.';
       } else if (code === 'auth/unauthorized-domain') {
-        guidance = `Domain "${currentHost}" is not authorized. Open Firebase Console → Authentication → Settings → Authorized domains and add "${currentHost}".`;
-      } else if (code === 'auth/invalid-api-key' || code === 'auth/api-key-not-valid.-please-pass-a-valid-api-key.') {
-        guidance =
-          'The apiKey in CLOUD_DB_CONFIG is invalid. Double-check your Firebase Project Settings → Your apps → Web config.';
+        friendlyHelp = `Domain "${host}" is not authorized yet. Add it in Firebase Console → Authentication → Settings → Authorized domains.`;
       }
 
-      detailText.textContent = guidance;
+      codeBadge.textContent = code;
+      detailText.textContent = friendlyHelp;
       banner.classList.remove('hidden');
     }
 
@@ -1402,25 +1451,28 @@
     }
 
     function copyFirestoreRules() {
-      const rulesSnippet = [
-        'rules_version = \'2\';',
-        'service cloud.firestore {',
-        '  match /databases/{database}/documents {',
-        '    match /{document=**} {',
-        '      allow read, write: if request.auth != null;',
-        '    }',
-        '  }',
-        '}',
+      const rules = [
+        "rules_version = '2';",
+        "service cloud.firestore {",
+        "  match /databases/{database}/documents {",
+        "    match /{document=**} {",
+        "      allow read, write: if request.auth != null;",
+        "    }",
+        "  }",
+        "}",
       ].join('\n');
-      copyTextToClipboard(rulesSnippet, 'Firestore rules copied! Paste them into Firebase Console → Rules.');
+
+      copyTextToClipboard(
+        rules,
+        'Firestore rules copied! Paste & publish in Firebase Console → Firestore → Rules.'
+      );
     }
 
     async function retryCloudSync() {
-      hideSyncErrorBanner();
-      showToast('Reconnecting to Cloud Firestore...', 'info');
-      const ok = await SolaDB.connectCloud(state.inventory, state.transactions);
-      if (ok) {
-        showToast('Connected to Cloud Firestore!', 'success');
+      showToast('Reconnecting to Firebase Cloud...', 'info');
+      const connected = await SolaDB.connectCloud(state.inventory, state.transactions);
+      if (connected) {
+        showToast('Connected to Firebase Cloud!', 'success');
       }
     }
 
@@ -1875,6 +1927,7 @@
     }
 
     function openSetupGuideModal() {
+      updateDiagnosticsPanel();
       const modal = document.getElementById('setupGuideModal');
       modal.classList.remove('hidden');
       modal.classList.add('flex');
@@ -2251,11 +2304,11 @@
     function isEmailJsConfiguredInCode() {
       return Boolean(
         EMAILJS_CONFIG.PUBLIC_KEY &&
-          EMAILJS_CONFIG.PUBLIC_KEY !== 'YqO0eiY74z2d7PgG2' &&
+          EMAILJS_CONFIG.PUBLIC_KEY !== 'YOUR_EMAILJS_PUBLIC_KEY' &&
           EMAILJS_CONFIG.SERVICE_ID &&
-          EMAILJS_CONFIG.SERVICE_ID !== 'service_rjx555q' &&
+          EMAILJS_CONFIG.SERVICE_ID !== 'YOUR_EMAILJS_SERVICE_ID' &&
           EMAILJS_CONFIG.TEMPLATE_ID &&
-          EMAILJS_CONFIG.TEMPLATE_ID !== 'template_bihdsvc'
+          EMAILJS_CONFIG.TEMPLATE_ID !== 'YOUR_EMAILJS_TEMPLATE_ID'
       );
     }
 
